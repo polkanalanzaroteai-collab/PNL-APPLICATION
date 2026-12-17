@@ -1,0 +1,18 @@
+{
+  "PNL-APP-003": {
+    "stage": "E0",
+    "STEP_ID": "E0.1",
+    "owner": "Work",
+    "module": "STATE",
+    "rev": 0,
+    "deps": [],
+    "status": "BLOCKED",
+    "expected": "SSOT i weryfikacja T01–T10",
+    "actual": "8/14 źródeł, brak dostępu MCP do repo",
+    "evidence": {
+      "BLOCKERS.md": "2ee704d76933865b2d950d6681ede9c8dc9eae63944a5d4197bb8adff7cad554",
+      "INTEGRATION_STATUS.md": "787e0d933c5ff72ee8737347557b53ea51ce326fa3ffe3113a8c790882a428a2"
+    },
+    "next": "Sprawdzić B1 i pozyskać brakujące oryginały B2"
+  }
+}

@@ -1,0 +1,10 @@
+T01 E0 BLOCKED
+T02 only two sources
+T03 checkpoint written
+T04 new process resumed
+T05 other writer denied
+T06 review required, reminder removed
+T07 blocked prerequisite
+T08 stale revision rejected
+T09 offline read
+T10 altered evidence rejected
