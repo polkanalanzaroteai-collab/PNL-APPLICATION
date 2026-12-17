@@ -4,15 +4,15 @@
     "STEP_ID": "E0.1",
     "owner": "Work",
     "module": "STATE",
-    "rev": 0,
+    "rev": 1,
     "deps": [],
     "status": "BLOCKED",
     "expected": "SSOT i weryfikacja T01–T10",
-    "actual": "8/14 źródeł, brak dostępu MCP do repo",
+    "actual": "14/14 oraz MEMORY i ROADMAP. B1 i B2 zamknięte. B3 blokuje budowę. B4 dotyczy tylko Notebook MCP.",
     "evidence": {
-      "BLOCKERS.md": "2ee704d76933865b2d950d6681ede9c8dc9eae63944a5d4197bb8adff7cad554",
-      "INTEGRATION_STATUS.md": "787e0d933c5ff72ee8737347557b53ea51ce326fa3ffe3113a8c790882a428a2"
+      "BLOCKERS.md": "d132973ab8f04b195a5b2c497ea1af22c8d1e04023fe85673225f0c1d10d2986",
+      "INTEGRATION_STATUS.md": "ee9251c2ae4d2ce72a5ca35294409250289698047afe41e0170d439c4d3eac28"
     },
-    "next": "Sprawdzić B1 i pozyskać brakujące oryginały B2"
+    "next": "Naprawić weryfikację dowodów PASS i niezależnej akceptacji QA przed zamykaniem przypomnień."
   }
 }

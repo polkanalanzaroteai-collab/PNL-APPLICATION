@@ -11,6 +11,8 @@ with tempfile.TemporaryDirectory() as d:
  k='PNL-APP-003'
  def read():return json.loads(run('read',k,'Work'))
  data=json.loads(Path("tasks.json").read_text())
+ # Próby dotyczą lokalnej rewizji zerowej, niezależnej od numeru w main.
+ data[k]["rev"]=0
  data["hold"]=dict(data[k])
  data["PNL-APP-005"]=dict(data[k],owner="DATA",module="DATA",deps=["hold"])
  Path("tasks.json").write_text(json.dumps(data))

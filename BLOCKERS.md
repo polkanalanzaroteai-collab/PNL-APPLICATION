@@ -1,4 +1,5 @@
-# E0.1
-B1 — brak potwierdzonego odczytu przez agentów GitHub MCP (404). Sprawdzić dostęp do repozytorium po zapisie.
-B2 — dostępnych 8 z 14 oryginałów według original.sha256. Brak wersji projektowych AGENTS.md, MEMORY.md, CONTEXT_INDEX.md, ROADMAP.md i nazw dwóch pozostałych. Nie zastępować planem 1.0 ani dokumentacją WWW.
-B3 — wymagane testy na docelowym repo i niezależna recenzja. Wstrzymać budowę aplikacji.
+# Blokady · E0.1 · 17.12.2026
+- B1 zamknięta dla Work i QA. Niezależny odczyt 4 plików oraz zapis i ponowny odczyt z main udokumentowane w historii i [audycie](./logs/PNL-APP-003-REVERSE-PROOF-2fc9326.md).
+- B2 zamknięta. Osiem dokumentów z 906899b i sześć z 2fc9326. MEMORY.md i ROADMAP.md to uzupełnienia.
+- B3 BLOCKED dla budowy. Naprawić kontrolę dowodów, router, izolację blokad i nadzór. Ponownie ocenić wznowienie oraz T01–T10 z niezależnym QA, w tym konkurencyjne zapisy w izolowanej gałęzi.
+- B4 BLOCKED tylko dla Notebook MCP. Konsola Google Cloud konta marki wymaga weryfikacji dwuetapowej. Brak potwierdzonego projektu, API i tokenu. Szczegóły w INTEGRATION_STATUS.md.

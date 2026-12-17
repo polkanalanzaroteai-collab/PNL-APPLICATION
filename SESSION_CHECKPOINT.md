@@ -1,19 +1,18 @@
-# SESSION_CHECKPOINT — wznowienie sesji
-Wersja 2.0 + SSOT | 2026-12-17 | stan początkowy, nie dowód wdrożenia
-
-TASK_ID: PNL-E0-001
+# Punkt wznowienia · 17.12.2026 · rewizja 1
+TASK_ID: PNL-APP-003
 STEP_ID: E0.1
 PHASE: E0
+STATUS: BLOCKED
+EXPECTED: spójne wznowienie pracy, kontrola współpracy i dowody T01–T10.
+ACTUAL: 14 dokumentów V2.0 na main, potwierdzony odczyt Work i QA, dodatkowe MEMORY.md i ROADMAP.md. Poprzedni audyt wykazał błędy. Brak odbioru końcowego.
+EVIDENCE: [Reverse Proof](./logs/PNL-APP-003-REVERSE-PROOF-2fc9326.md), [integracje](./INTEGRATION_STATUS.md), [blokady](./BLOCKERS.md).
+NEXT: Naprawić weryfikację dowodów PASS i niezależnej akceptacji QA przed zamykaniem przypomnień.
 MODULE: MEMORY / SSOT
-EXPECTED: prywatne repozytorium GitHub, trwały zapis dokumentacji i kontrolny odczyt.
-ACTUAL: przygotowano lokalną dokumentację V2.0 oraz instrukcje SSOT i nadzoru. Nie potwierdzono aktualnego stanu docelowego repozytorium.
-EVIDENCE: PROJECT_STATE.md, NEXT_TASK.md, DATA.md (audyt 17.12.2026).
-STATUS: NOT_RUN dla wdrożenia; aktualny stan zdalny do sprawdzenia.
-HEAD / snapshot / test log: niepotwierdzone.
-COMPLETED: wcześniejszy odczyt Airtable, przygotowanie dokumentacji.
-NEXT: odczytaj aktualny stan prywatnego repozytorium projektu; ustal brakujący krok E0.1 zgodnie z NEXT_TASK.md. Nie powtarzaj wykonanych czynności.
-REQUIRED_CONTEXT: AGENTS.md, PROJECT_STATE.md, NEXT_TASK.md, CONTEXT_INDEX.md; następnie MEMORY.md, ROADMAP.md (E0), QUALITY.md, DATA.md (baseline), wyłącznie wymagane fragmenty.
-BLOCKERS: brak potwierdzonej kanonicznej lokalizacji, HEAD, dostępu wszystkich agentów i testu wznowienia.
+BASE_HEAD: 7fb54c530b578df4683d65e8008847d105c1fb1f
+Wersję zapisu odczytaj z historii Git bieżącego pliku. Nie używaj BASE_HEAD jako bieżącego HEAD.
+COMPLETED: B1 i B2 w zakresie odczytu i dokumentacji. Nie powtarzaj konfiguracji repozytorium ani tworzenia notatnika.
+BLOCKERS: B3 blokuje budowę. B4 dotyczy tylko bezpośredniej integracji Notebook.
+REQUIRED_CONTEXT: według NEXT_TASK.md i CONTEXT_INDEX.md.
 
 ## Procedura zapisu i wznowienia
 - GitHub jest nadrzędnym źródłem stanu technicznego i wykonawczego; Airtable pozostaje źródłem danych atrakcji. Drive przechowuje źródła, NotebookLM służy analizie kopii.

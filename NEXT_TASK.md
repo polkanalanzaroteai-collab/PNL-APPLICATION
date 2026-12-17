@@ -1,12 +1,11 @@
-# NEXT_TASK — pierwsze zadanie
-TASK_ID: PNL-E0-001 | STEP_ID: E0.1 | STATUS: NOT_RUN
-Cel: przygotować trwałą pamięć projektu, bez budowania aplikacji.
-REQUIRED_CONTEXT: AGENTS.md, PROJECT_STATE.md, CONTEXT_INDEX.md, MEMORY.md, ROADMAP.md (E0), DATA.md (baseline), QUALITY.md (dowody).
-1. Znajdź istniejącą autoryzowaną lokalizację projektu w GitHub/Drive; nie twórz publicznego repozytorium ani nie udostępniaj treści.
-2. Ustal kanoniczną wersję dokumentacji, zapisz zestaw w uzgodnionej lokalizacji po potwierdzeniu uprawnień, odczytaj zapis. Zarejestruj wersje i ścieżki.
-3. Sprawdź dostęp NotebookLM i możliwość dodania wybranych źródeł; brak oficjalnego dostępu nie blokuje pamięci plikowej. Nie instaluj nieoficjalnego logowania.
-4. Udokumentuj istniejący kod/FlutterFlow/Firestore i budżet jako znane lub BLOCKED; nie analizuj jeszcze całego e-booka.
-5. Zapisz checkpoint i przygotuj E1: test selektywnego wznowienia z ograniczonym kontekstem.
-EXPECTED: trwałe źródła i indeks, możliwość wskazania konkretnego dokumentu, brak nieautoryzowanych zapisów.
-EVIDENCE: ścieżki, wersje, wynik odczytu, rejestr dostępu.
-ACTUAL: nie wykonano.
+# Najbliższe zadanie · rewizja 1
+TASK_ID: PNL-APP-003
+STEP_ID: E0.1
+PHASE: E0
+STATUS: BLOCKED
+EXPECTED: spójne wznowienie pracy, kontrola współpracy i dowody T01–T10.
+ACTUAL: 14 dokumentów V2.0 na main, potwierdzony odczyt Work i QA, dodatkowe MEMORY.md i ROADMAP.md. Poprzedni audyt wykazał błędy. Brak odbioru końcowego.
+EVIDENCE: [Reverse Proof](./logs/PNL-APP-003-REVERSE-PROOF-2fc9326.md), [integracje](./INTEGRATION_STATUS.md), [blokady](./BLOCKERS.md).
+NEXT: Naprawić weryfikację dowodów PASS i niezależnej akceptacji QA przed zamykaniem przypomnień.
+REQUIRED_CONTEXT: AGENTS.md, PROJECT_STATE.md, CONTEXT_INDEX.md, SESSION_CHECKPOINT.md, MEMORY.md, ROADMAP.md (E0), QUALITY.md, SUPERVISOR.md, tasks.json. Do diagnozy T06 i T10 wymagane state.py, test_state.py i raport audytu.
+Najpierw odtwórz błąd na odizolowanej kopii. Odrzuć niepowiązane pliki oraz samoocenę. Potwierdź, że błędna próba nie wycisza przypomnienia. Następnie zajmij się pozostałymi punktami B3. Nie zaczynaj budowy.
