@@ -4,14 +4,15 @@
     "STEP_ID": "E0.1",
     "owner": "Work",
     "module": "STATE",
-    "rev": 1,
+    "rev": 2,
     "deps": [],
     "status": "BLOCKED",
     "expected": "SSOT i weryfikacja T01–T10",
-    "actual": "14/14 oraz MEMORY i ROADMAP. B1 i B2 zamknięte. B3 blokuje budowę. B4 dotyczy tylko Notebook MCP.",
+    "actual": "14/14 oraz MEMORY i ROADMAP. B1 i B2 zamknięte. B3 blokuje budowę. B4 dotyczy tylko Notebook MCP. B4 PASS w potwierdzonym zakresie technicznym: discovery, metadane, lista źródeł oraz odczyt po odnowieniu OAuth. Early-access blokuje treść; Google Testing wymaga ponownej autoryzacji po 7 dniach. Brak niezależnego QA.",
     "evidence": {
-      "BLOCKERS.md": "d132973ab8f04b195a5b2c497ea1af22c8d1e04023fe85673225f0c1d10d2986",
-      "INTEGRATION_STATUS.md": "ee9251c2ae4d2ce72a5ca35294409250289698047afe41e0170d439c4d3eac28"
+      "BLOCKERS.md": "fbdaf1fc6ab19adfad1aff2889c90a58974f601de926ac7b07e948730412d52a",
+      "INTEGRATION_STATUS.md": "051d70385ae2882ed2e2264040e63cdb99652abe16a16f1502d961d90f40f3e0",
+      "logs/PNL-APP-003-B4-PASS-2026-12-18.md": "460ed68bc4a3bba18fc2f718bc0ed14adcb6c6e19f822b0744908bcf3954b216"
     },
     "next": "Naprawić weryfikację dowodów PASS i niezależnej akceptacji QA przed zamykaniem przypomnień."
   }

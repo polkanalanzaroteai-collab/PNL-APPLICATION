@@ -11,3 +11,7 @@ NEXT: Naprawić weryfikację dowodów PASS i niezależnej akceptacji QA przed za
 ## Ustalenia E0
 Ostatni potwierdzony audyt: 17.12.2026, Airtable odczyt 9 tabel. Szczegóły w DATA.md. Brak zmian w bazie.
 Bez decyzji o stosie technologicznym. FlutterFlow, Firestore, urządzenia, konta dystrybucyjne i budżet pozostają do potwierdzenia. Rozbieżność PDF i Airtable pozostaje otwarta. Zasady przechowuje MEMORY.md. Budowa wstrzymana.
+
+## Aktualizacja B4 · 18.12.2026
+B4 PASS w potwierdzonym zakresie: discovery pięciu narzędzi, get_notebook, list_sources i odczyty po wymuszonym odnowieniu OAuth (expires_in 3599). Dowód: [raport B4](./logs/PNL-APP-003-B4-PASS-2026-12-18.md). Odczyt treści read_source_content pozostaje BLOCKED przez early-access. Google OAuth Testing wymaga ponownej autoryzacji po 7 dniach od ostatniej zgody; dokładnego czasu wygaśnięcia nie potwierdzono. Brak niezależnego audytu QA; PASS dotyczy testów technicznych, nie pełnej funkcjonalności Notebook ani odbioru E0.
+Status całego PNL-APP-003 pozostaje BLOCKED; B3 i dotychczasowe NEXT bez zmian.

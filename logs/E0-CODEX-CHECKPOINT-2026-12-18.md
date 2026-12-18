@@ -21,3 +21,6 @@ REQUIRED_CONTEXT: AGENTS.md, PROJECT_STATE.md, NEXT_TASK.md, SESSION_CHECKPOINT.
 DANE: ostatni audyt Airtable 17.12.2026 (9 tabel); rozbieżność 111 miejsc kontra 76 rekordów otwarta. Stos technologiczny i budżet nadal niezatwierdzone.
 ZAKAZY: bez płatnych usług, sudo, zapisów poświadczeń i tokenów w Git, nieautoryzowanych zmian zabezpieczeń, publikacji, usuwania danych ani budowy aplikacji przed bramką E0.
 UWAGA O DOWODACH: niniejszy plik jest zapisem przekazania stanu dla Codex, nie niezależnym QA; przywołane testy lokalne pochodzą z raportu Codex, nie były ponownie uruchamiane w tej sesji. Zachowano kanoniczne pliki rewizji 1 bez zmian do scalenia przez Single Writer.
+
+## Aktualizacja zastępująca historyczny stan B4 powyżej · 18.12.2026
+B4: PASS w potwierdzonym zakresie technicznym. Discovery i odczyty po odnowieniu OAuth potwierdzone; Freefall Drive przełączył Safari, ekran seq 244 potwierdza wynik. read_source_content: BLOCKED (early-access). OAuth Testing: ponowna autoryzacja po 7 dniach od ostatniej zgody. Brak niezależnego QA; E0 i B3 nadal BLOCKED, B3 bez zmian. Aktualny checkpoint: ../SESSION_CHECKPOINT.md. Raport: [B4 PASS](PNL-APP-003-B4-PASS-2026-12-18.md).
