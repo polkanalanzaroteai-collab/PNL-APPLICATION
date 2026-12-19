@@ -51,7 +51,7 @@ jobs:
               for key in ("TASK_ID", "STEP_ID", "PHASE", "STATUS"):
                   if not re.fullmatch(r"[A-Z0-9._-]{1,60}", result[key]):
                       raise ValueError("invalid field")
-              if result["STATUS"] not in {"BLOCKED", "PASS", "FAIL", "NOT_RUN", "IN_PROGRESS", "PLAN", "PENDING"}:
+              if result["STATUS"] not in {"BLOCKED", "PASS", "FAIL", "NOT_RUN", "IN_PROGRESS", "PLAN", "PENDING", "ACTIVE", "CANCELLED", "SUPERSEDED", "DEFERRED"}:
                   raise ValueError("unknown state")
               if len(result["NEXT"]) > 600:
                   raise ValueError("oversized task")
@@ -69,7 +69,7 @@ jobs:
                       return None
                   if obj["recommendation"] not in ACTIONS:
                       return None
-                  if context["STATUS"] == "BLOCKED" and obj["recommendation"] == "REVIEW_NEXT_TASK":
+                  if context["STATUS"] != "PASS" and obj["recommendation"] == "REVIEW_NEXT_TASK":
                       return None
                   return obj
               except (KeyError, IndexError, TypeError, ValueError):
@@ -99,7 +99,7 @@ jobs:
                   "Return exactly JSON keys task_id, step_id, project_status, recommendation. "
                   "Echo identifiers/status; select one recommendation: INDEPENDENT_QA, "
                   "VERIFY_SOURCE, WAIT_FOR_BLOCKER, REVIEW_NEXT_TASK. "
-                  "If blocked, never select REVIEW_NEXT_TASK. No free text."
+                  "Only select REVIEW_NEXT_TASK if status is PASS. No free text."
               )}]},
               "contents": [{"parts": [{"text": json.dumps(task, ensure_ascii=False)}]}],
               "generationConfig": {"responseMimeType": "application/json", "maxOutputTokens": 256}
