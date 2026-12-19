@@ -18,3 +18,6 @@ TASK_ID, STEP_ID, role, place_id(s), source_version, required_context, expected_
 
 ## E0 · PNL-APP-003
 Przed zadaniem stosuj DAILY_TASKS.md i SUPERVISOR.md. GitHub main jest jedynym źródłem stanu technicznego. Airtable pozostaje źródłem atrakcji. Sumy oryginałów sprzed zmian zawiera original.sha256.
+
+## Centrum Projektu Sites · 19.12.2026
+Kontrakt rozwoju współpracy i niezależnego QA: [COLLABORATION_SITES.md](./COLLABORATION_SITES.md). Sites jest selektywnym interfejsem pracy, GitHub main pozostaje kanonicznym stanem. Odczyt ChatGPT potwierdzony; Claude/Gemini i synchronizacja do weryfikacji. Nie zmienia statusu E0/B3 ani NEXT.
