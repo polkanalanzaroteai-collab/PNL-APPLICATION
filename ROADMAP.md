@@ -1,23 +1,23 @@
-# Plan etapów E0–E9
-Uzupełnienie V2.0 opracowane z START_CODEX_WORK.md, CONTEXT_INDEX.md, AGENTS.md i QUALITY.md. Etapy określają kolejność i warunki odbioru. Aktualne wykonanie rejestruje PROJECT_STATE.md.
+# Plan etapów E0–E9 · PWA V1
+Aktualizacja zakresu 19.12.2026 po decyzji właściciela (ARCHITECTURE.md). Zachować kolejność, identyfikatory etapów, istniejące dowody, Single Writer, T01–T10, Q01–Q12 i statusy w PROJECT_STATE.md. Zmiana planu nie potwierdza wykonania etapów ani zamknięcia B3.
 
-## E0 – trwała pamięć
-Zweryfikować prywatne repozytorium, komplet źródeł, wersje, dostęp i zgodność zapisów Work. Udokumentować ograniczenia integracji, istniejącego kodu, FlutterFlow, Firestore i kosztów. Bramką jest jednoznaczny, odczytany po zapisie checkpoint z dowodami. Notebook jest opcjonalny.
+## E0 – trwała pamięć i gotowość projektowa
+Zweryfikować prywatne repozytorium, komplet źródeł, wersje, dostęp i zgodność zapisów Work. Nie powtarzać wykonanych B1/B2/B4 w potwierdzonym zakresie. B3: naprawić kontrolę powiązanych dowodów, router, konflikty i nadzór; niezależne QA oraz testy T01–T10 zgodnie z NEXT_TASK.md. Odnotować PWA V1 i granice funkcji; udokumentować istniejące zasoby FlutterFlow/Firestore, Hostinger/HTTPS/backend, urządzenia i budżet bez zmian ani kosztów. Notebook opcjonalny. Bramka: odczytany checkpoint z dowodami i potwierdzona naprawa B3; nie budować aplikacji.
 ## E1 – selektywne wznowienie
-Po E0 sprawdzić odczyt w nowej sesji, zgodność kontekstu z indeksem, zależności i listę odczytów. Wymagane Q10 oraz testy wznowienia bez Notebook.
-## E2 – współpraca
-Po E1 sprawdzić role, Single Writer, konflikty dwóch sesji, stare wersje, blokady, dowody i nadzór. Przed prototypem wymagane Q11 i niezależne potwierdzenie T01–T10.
+Po E0 sprawdzić odczyt w nowej sesji, zgodność kontekstu z indeksem, zależności i listę odczytów, również odczyt nowej decyzji PWA bez Notebook. Wymagane Q10. Bramka: poprawne wznowienie bez ponawiania wykonanych zadań.
+## E2 – współpraca i kontrakty
+Po E1 sprawdzić role, Single Writer, konflikty dwóch sesji, stare wersje, blokady, dowody i nadzór. Zweryfikować dostępność OpenAI/Codex, Claude/Gemini jako kandydatów do council; nie pozorować niezależnego audytu i nie przekazywać prywatnych źródeł bez zgody. Ustalić kontrakt danych PL/EN i adapterów platformy, minimalne uprawnienia, QA i warunki akceptacji. Przed prototypem wymagane Q11 i niezależne potwierdzenie T01–T10.
 ## E3 – próbka trzech atrakcji
-MAPS i CONTENT przygotowują próbkę. GEO zależy od MAPS, AUDIO od zatwierdzonego CONTENT. Po QA rola DATA scala wyniki według place_id. Wymagane źródła i prawa.
-## E4 – prototyp
-Po sprawdzeniu próbki wdrożyć minimalny przepływ mapy, nawigacji, opisu i audio z ręcznym dostępem. Udokumentować wybrany stack i działające buildy.
+MAPS i CONTENT przygotowują próbkę ze zweryfikowanymi współrzędnymi atrakcji/wejścia/parkingu, odcinkiem pieszym, trybem jazdy i źródłami. GEO zależy od MAPS, AUDIO od zatwierdzonego CONTENT (PL/EN, prawa, rzeczywiste pliki). DATA po QA scala po place_id, sprawdza istniejący schemat Airtable (bez duplikatów) i waliduje wersjonowany pakiet z manifestem. Bramka: kompletna próbka, prawidłowe cele i licencje.
+## E4 – prototyp PWA
+Po E3 wdrożyć minimalny PWA: instalacja/HTTPS, mapa, wcześniej przygotowana trasa piesza i pozycja GPS, opisy/audio PL/EN, ręczny fallback, aktywny geofence, powrót z Google Maps, mikser/segmenty trasy, parking dla driving i wejście/atrakcja dla walking, lokalny stan i cache, testowe kody aktywacyjne. Sprawdzić dostęp do mapy offline z licencją oraz kompletność pakietu; zdefiniować interfejsy adapterów do późniejszego Capacitor bez budowy natywnej. Udokumentować stack, build i ograniczenia.
 ## E5 – ocena prototypu
-Sprawdzić Q01–Q07 na właściwych urządzeniach, w tym GPS, tło, odmowę zgody, offline i przerwania. Niezależny QA ocenia dowody przed skalowaniem.
+Q01–Q07 na fizycznych iPhone i Android: instalacja w Safari/Chrome, mapa i pieszy odcinek, GPS foreground, odmowa lokalizacji, niedokładność, audio opt-in/kolizje/cooldown, ręczny fallback, powrót z Google Maps, lock/tło/force quit jako scenariusze ograniczeń i wznowienia (bez gwarancji pracy w tle), tryb samolotowy, ponowne pobranie po utracie cache, poprawny podział linków i testowa autoryzacja. QA niezależnie ocenia dowody, brak fałszywych aktywacji i testy bezpieczeństwa. Bramka: ostateczna decyzja PWA albo wariant rezerwowy (Flutter). Nie skalować bez odbioru.
 ## E6 – przygotowanie danych do skalowania
-Po odbiorze próbki zweryfikować pakiet jednego dnia, walidację, wersję i powrót do poprzedniego pakietu. Kolejne dni dopiero po sprawdzeniu pierwszego.
+Po E5 potwierdzić kanoniczny PDF i uzgodnić 111 vs 76 bez założenia brakujących miejsc; mapować istniejące pola, zachować klucze i audyt. Przygotować jeden dzień PL/EN: zweryfikowane GPS, parkingi/ścieżki, treści, media, prawa, aktualizacje overrides, kompletność pakietu, wersję, rozmiar i rollback. Kolejne dni dopiero po sprawdzeniu pierwszego. Bez nieautoryzowanych zapisów do Airtable.
 ## E7 – MVP i pięć dni
-Najpierw pełny dzień, potem rozszerzenie tą samą logiką po odbiorze dnia. Dla każdej partii powtórzyć kontrolę E6 i testy Q08.
+Najpierw pełny dzień PWA i odbiór scenariusza klienta (zakup/aktywacja/pobranie, planowanie na postoju, Google Maps/CarPlay jako narzędzie pomocnicze, powrót do PWA i piesze zwiedzanie). Dokończyć lekki backend: Naffy/Stripe po weryfikacji możliwości, testowa/ręczna aktywacja gdy integracja automatyczna niepotwierdzona, bezpieczeństwo kodów i obsługa zwrotu. Odbiór docelowej metody dostępu wymagany przed wydaniem. Dopiero potem rozszerzenie tą samą logiką do pięciu dni; powtórzyć E6 i Q08 dla każdej partii.
 ## E8 – niezależna weryfikacja
-Zweryfikować wymagania, regresje, dostępność, ochronę danych, prawa, koszty, baterię i wyniki Q01–Q12 w odpowiednim zakresie. Braki dowodów blokują zależne wydanie.
-## E9 – wydanie
-Sprawdzić docelowy build, wymagania sklepów i zgody. Przygotować rollback i monitoring. Publikacja wyłącznie po osobnej zgodzie właściciela.
+Zweryfikować regresje, dostępność, ochronę danych, prawa, koszty, baterię, autoryzację, kompletność offline, poprawność informacji o ograniczeniach, Q01–Q12 na właściwych urządzeniach. Testy pieszo/na postoju lub z pasażerem. Odbiór niezależny; braki dowodów blokują zależne wydanie.
+## E9 – wydanie PWA
+Sprawdzić docelowy build, subdomenę/HTTPS, instalację iOS/Android, dostęp kupujących, rollback, aktualizacje i monitoring. Opublikować tylko po osobnej zgodzie właściciela. Bez App Store/Google Play w V1; przyszła adaptacja Capacitor lub Flutter wymaga odrębnego projektu, testów, zgodności zasad sklepów i zgody.
