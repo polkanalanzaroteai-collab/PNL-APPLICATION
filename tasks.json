@@ -4,16 +4,18 @@
     "STEP_ID": "E0.1",
     "owner": "Work",
     "module": "STATE",
-    "rev": 2,
+    "rev": 3,
     "deps": [],
     "status": "BLOCKED",
     "expected": "SSOT i weryfikacja T01–T10",
-    "actual": "14/14 oraz MEMORY i ROADMAP. B1 i B2 zamknięte. B3 blokuje budowę. B4 dotyczy tylko Notebook MCP. B4 PASS w potwierdzonym zakresie technicznym: discovery, metadane, lista źródeł oraz odczyt po odnowieniu OAuth. Early-access blokuje treść; Google Testing wymaga ponownej autoryzacji po 7 dniach. Brak niezależnego QA.",
+    "actual": "14/14 oraz MEMORY i ROADMAP. B1 i B2 zamknięte. B3 blokuje budowę. B4 dotyczy tylko Notebook MCP. B4 PASS w potwierdzonym zakresie technicznym: discovery, metadane, lista źródeł oraz odczyt po odnowieniu OAuth. Early-access blokuje treść; Google Testing wymaga ponownej autoryzacji po 7 dniach. Brak niezależnego QA. B3: lokalny kandydat naprawy przeszedł testy syntetyczne. Odbiór i wdrożenie niepotwierdzone.",
     "evidence": {
-      "BLOCKERS.md": "fbdaf1fc6ab19adfad1aff2889c90a58974f601de926ac7b07e948730412d52a",
+      "BLOCKERS.md": "700e722d18a13eb0ef193059bba404406851c8c06573402e29c318024259ca16",
       "INTEGRATION_STATUS.md": "051d70385ae2882ed2e2264040e63cdb99652abe16a16f1502d961d90f40f3e0",
-      "logs/PNL-APP-003-B4-PASS-2026-12-18.md": "460ed68bc4a3bba18fc2f718bc0ed14adcb6c6e19f822b0744908bcf3954b216"
+      "logs/PNL-APP-003-B4-PASS-2026-12-18.md": "460ed68bc4a3bba18fc2f718bc0ed14adcb6c6e19f822b0744908bcf3954b216",
+      "logs/PNL-APP-003-B3-CANDIDATE-2026-12-19.md": "4caa75da7ebdece85e544466f7de32a36105b65ea79958771a2017e0ab59573a"
     },
-    "next": "Naprawić weryfikację dowodów PASS i niezależnej akceptacji QA przed zamykaniem przypomnień."
+    "next": "Niezależnie zweryfikować kandydata B3, zdalny konflikt HEAD, autoryzację i dowody przed merge.",
+    "source_commit": "65ab282586516379e96c1d29270d999c4fc689c7"
   }
 }
