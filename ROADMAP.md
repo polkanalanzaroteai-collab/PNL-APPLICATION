@@ -1,4 +1,4 @@
-# Plan etapów E0–E9 · PWA V1
+# Plan etapów E0–E10 · PWA V1 i przyszła adaptacja natywna
 Aktualizacja zakresu 19.12.2026 po decyzji właściciela (ARCHITECTURE.md). Zachować kolejność, identyfikatory etapów, istniejące dowody, Single Writer, T01–T10, Q01–Q12 i statusy w PROJECT_STATE.md. Zmiana planu nie potwierdza wykonania etapów ani zamknięcia B3.
 
 ## E0 – trwała pamięć i gotowość projektowa
@@ -21,3 +21,17 @@ Najpierw pełny dzień PWA i odbiór scenariusza klienta (zakup/aktywacja/pobran
 Zweryfikować regresje, dostępność, ochronę danych, prawa, koszty, baterię, autoryzację, kompletność offline, poprawność informacji o ograniczeniach, Q01–Q12 na właściwych urządzeniach. Testy pieszo/na postoju lub z pasażerem. Odbiór niezależny; braki dowodów blokują zależne wydanie.
 ## E9 – wydanie PWA
 Sprawdzić docelowy build, subdomenę/HTTPS, instalację iOS/Android, dostęp kupujących, rollback, aktualizacje i monitoring. Opublikować tylko po osobnej zgodzie właściciela. Bez App Store/Google Play w V1; przyszła adaptacja Capacitor lub Flutter wymaga odrębnego projektu, testów, zgodności zasad sklepów i zgody.
+
+## E10 – decyzja o docelowej wersji iOS/Android (po wydaniu PWA)
+TASK_ID: PNL-E10-001 | STEP_ID: E10.1 | STATUS: NOT_RUN (planowana bramka, nie bieżące zadanie).
+Zależność: E9 odebrany i PWA faktycznie wydana; dowody z praktycznego użytkowania wystarczające do oceny. Nie rozpoczynać E10 przed E9 ani nie powtarzać wykonanych etapów.
+EXPECTED: przygotować zwięzły raport decyzyjny i zadać właścicielowi pytanie: „Czy po doświadczeniach z PWA zatwierdzasz rozpoczęcie adaptacji do docelowych aplikacji na iOS (App Store) i Android (Google Play)?”.
+Zakres raportu:
+- Użyteczność PWA, opinie klientów, ograniczenia terenowe (GPS, audio w tle, offline, integracja z nawigacją), dane o użyciu tylko dostępne i zgodne z prywatnością; odróżnić pomiary od założeń.
+- Porównać adaptację za pomocą Capacitor (hybrydowy runtime, ponowne użycie istniejącego kodu web) z implementacją natywną/wieloplatformową (np. Flutter); wybrać na podstawie PoC/analizy i kosztorysu, nie zakładać automatycznej akceptacji sklepów.
+- Ocenić ponowne użycie wspólnych modułów, danych Airtable/JSON/media, UI PL/EN i backendu; zachować place_id, uprawnienia kupujących i postęp (z mechanizmem migracji, jeśli potrzebny). Zdefiniować niezbędne natywne adaptery GPS/geofencing, audio, storage/offline, deep links, uprawnienia i aktualizacje; bez obietnic niezawodnej pracy w tle/po force quit bez testów.
+- Sprawdzić obowiązujące wtedy wymagania i koszty Apple/Google, zasady płatności i dostępu nabywców Naffy/Stripe, prywatność, podpisywanie, konta deweloperskie, dostępność, licencje oraz wymagane urządzenia i niezależny QA.
+- Zaproponować zakres, harmonogram, budżet, ryzyka, testy na fizycznych iPhone i Android oraz plan utrzymania PWA i rollback. Nie generować kosztów, nie zakładać kont, nie publikować i nie implementować w E10.1 bez zgody.
+ACTUAL: brak wykonania; E9 nieodebrany w momencie definiowania planu.
+EVIDENCE: raport z danymi i źródłami, wyniki ewentualnego osobno zatwierdzonego PoC, kosztorys i jawna decyzja właściciela zapisana w GitHub.
+Bramka decyzji: GO (zatwierdzenie zakresu i budżetu; dopiero następnie zaplanować wdrożenie i testy natywne), DEFERRED (odroczenie z warunkiem i terminem ponownej oceny), NO-GO (pozostać przy PWA). Brak decyzji = BLOCKED dla adaptacji. Po GO nadal wymagane osobne zatwierdzenie wydania sklepowego. Nie zastępuj E9 ani nie uznawaj decyzji za wdrożenie.

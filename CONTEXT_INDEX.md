@@ -13,5 +13,6 @@ Wczytuj po AGENTS.md i PROJECT_STATE.md tylko NEXT_TASK.md oraz wskazane pliki. 
 | E5/E8 QA | QUALITY, ROADMAP, moduł testowany | build, log, wymagania |
 | E6 skala | DATA, AGENT_WORKFLOW, moduł | partia zatwierdzonych miejsc |
 | E9 wydanie | ARCHITECTURE, QUALITY, ROADMAP | release i dowody |
+| E10 decyzja o wersji iOS/Android | ARCHITECTURE, ROADMAP (E10), QUALITY, TOOLS | wyniki E9, doświadczenia PWA, aktualne zasady sklepów, kosztorys i decyzja właściciela |
 
 Nazwy w tabeli oznaczają pliki .md. Pamiętaj o zależnościach bezpośrednich, nie przechodź rekursywnie przez wszystkie odnośniki. Rozszerzenie kontekstu wymaga krótkiego powodu. Jeżeli indeks nie wystarcza, odczytaj wskazaną sekcję, nie cały dokument źródłowy. Zapisuj liczbę odczytanych plików/znaków, a tokeny tylko jeśli środowisko raportuje rzeczywisty pomiar. Nie podawaj fikcyjnych oszczędności.
