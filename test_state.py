@@ -1,48 +1,127 @@
-import subprocess as sp, tempfile, shutil, json, os, sys
+import copy, hashlib, json, os, shutil, subprocess as sp, sys, tempfile
 from pathlib import Path
 src=Path(__file__).resolve().parent
+k='PNL-APP-003'
+def write_json(path,v):Path(path).write_text(json.dumps(v,ensure_ascii=False))
+def sha(p):return hashlib.sha256(Path(p).read_bytes()).hexdigest()
+def canonical(v):return json.dumps(v,sort_keys=True,ensure_ascii=False,separators=(',',':')).encode()
 def run(*a,fail=False):
- r=sp.run([sys.executable,'state.py',*map(str,a)],capture_output=True,text=True)
- assert (r.returncode==0)!=fail,(a,r.stderr)
+ r=sp.run([sys.executable,'test_driver.py',*map(str,a)],capture_output=True,text=True)
+ assert (r.returncode==0)!=fail,(a,r.stderr,r.stdout)
  return r.stdout
 with tempfile.TemporaryDirectory() as d:
- os.chdir(d)
- for f in ['state.py','tasks.json','DATA.md','INTEGRATION_STATUS.md','BLOCKERS.md']:shutil.copy(src/f,d)
- k='PNL-APP-003'
- def read():return json.loads(run('read',k,'Work'))
- data=json.loads(Path("tasks.json").read_text())
- # Próby dotyczą lokalnej rewizji zerowej, niezależnej od numeru w main.
- data[k]["rev"]=0
- data["hold"]=dict(data[k])
- data["PNL-APP-005"]=dict(data[k],owner="DATA",module="DATA",deps=["hold"])
- Path("tasks.json").write_text(json.dumps(data))
- a=read()
- assert a['stage']=='E0' and a['status']=='BLOCKED'
- print('T01 E0 BLOCKED')
- assert set(a['docs'])=={'BLOCKERS.md','INTEGRATION_STATUS.md'}
- print('T02 only two sources')
- Path('proof').write_text('sample result')
- args=['write',k,'Work',0,'ACTIVE','result','proof','resume']
- run(*args)
- print('T03 checkpoint written')
+ root=Path(d)/'repo'; root.mkdir(); os.chdir(root)
+ for f in ['state.py','tasks.json','DATA.md','MAPS.md','INTEGRATION_STATUS.md','BLOCKERS.md','AGENTS.md','PROJECT_STATE.md','NEXT_TASK.md','CONTEXT_INDEX.md','SESSION_CHECKPOINT.md','MEMORY.md','ROADMAP.md','QUALITY.md','SUPERVISOR.md']:
+  shutil.copy(src/f,root/f)
+ # The test-only subprocess driver replaces network transport. Production state.py
+ # contains no fixture input or bypass.
+ Path('test_driver.py').write_text("""import json,sys,state
+from pathlib import Path
+def fixture(path):
+    return json.loads(Path('fixture.json').read_text())[path]
+state.github_get=fixture
+try: state.main(sys.argv[1:])
+except (state.Invalid,KeyError,ValueError,TypeError,OSError) as exc: sys.exit('BLOCKED: '+str(exc))
+""")
+ baseline=json.loads(Path('tasks.json').read_text())[k]
+ baseline.update(rev=0,status='BLOCKED',source_commit='a'*40,evidence={'BLOCKERS.md':sha('BLOCKERS.md')})
+ data={k:baseline,'hold':dict(baseline),'independent':dict(baseline,evidence={'DATA.md':sha('DATA.md')}),'dependent':dict(baseline,owner='DATA',module='DATA',deps=['hold'])}
+ write_json('tasks.json',data)
+ def read(key=k,actor='Work'):return json.loads(run('read',key,actor))
+ def db():return json.loads(Path('tasks.json').read_text())
+ def proof(rev,status,actual,name='proof.json',key=k,author='Work',**extra):
+  Path('result.txt').write_text('specific synthetic test result')
+  v=dict(TASK_ID=key,STEP_ID='E0.1',revision=rev,status=status,actual=actual,
+         source_commit='a'*40,author=author,artifacts={'result.txt':sha('result.txt')},**extra)
+  write_json(name,v)
+ def review(rev,status,proof_name='proof.json',reviewer='Independent-test-QA',name='review.json', reviewer_id=987654321):
+  v=dict(TASK_ID=k,STEP_ID='E0.1',revision=rev,decision=status,source_commit='a'*40,
+         proof_sha256=sha(proof_name),reviewer=reviewer,reviewer_id=reviewer_id,
+         findings='synthetic acceptance for fixture only',pr=7,review_id=11,reviewed_head='b'*40)
+  write_json(name,v)
+  body={x:v[x] for x in ('TASK_ID','STEP_ID','revision','source_commit','decision','proof_sha256')}
+  repo='polkanalanzaroteai-collab/PNL-APPLICATION'
+  responses={
+    'pulls/7':{'merged':True,'base':{'ref':'main','repo':{'full_name':repo}},'head':{'sha':'b'*40,'repo':{'full_name':repo}},'user':{'id':338784376}},
+    'pulls/7/reviews?per_page=100':[{'id':11,'state':'APPROVED','commit_id':'b'*40,'user':{'id':reviewer_id,'login':reviewer},'body':json.dumps(body)}],
+    'compare/'+'a'*40+'...'+'b'*40:{'status':'ahead'},
+    'branches/main':{'protected':True},
+    'rules/branches/main':[{'type':'pull_request','parameters':{'required_approving_review_count':1,'dismiss_stale_reviews_on_push':True,'require_last_push_approval':True}},{'type':'non_fast_forward'}]}
+  for path in [proof_name,'result.txt']:
+   blob=Path(path).read_bytes()
+   responses['contents/'+path+'?ref='+'b'*40]={'type':'file','sha':hashlib.sha1(b'blob '+str(len(blob)).encode()+b'\0'+blob).hexdigest()}
+  write_json('fixture.json',responses)
+ def manipulate(path,field,value):
+  fixture=json.loads(Path('fixture.json').read_text())
+  item=fixture[path]
+  if isinstance(item,list):item=item[0]
+  item[field]=value
+  write_json('fixture.json',fixture)
+ def assert_watch(needle):assert needle in run('watch')
+ a=read();assert a['stage']=='E0' and a['status']=='BLOCKED'
+ print('T01 current state aligned with assignment')
+ assert set(a['docs'])=={'AGENTS.md','PROJECT_STATE.md','NEXT_TASK.md','CONTEXT_INDEX.md','SESSION_CHECKPOINT.md','MEMORY.md','ROADMAP.md','QUALITY.md','SUPERVISOR.md','BLOCKERS.md','INTEGRATION_STATUS.md'}
+ assert '## E0 ' in a['docs']['ROADMAP.md'] and '## E1 ' not in a['docs']['ROADMAP.md']
+ print('T02 complete selective context, roadmap section only')
+ proof(0,'ACTIVE','result','active.json')
+ args=['write',k,'Work',0,'ACTIVE','result','active.json','resume']
+ # concurrent processes from same revision, exactly one winner
+ procs=[sp.Popen([sys.executable,'test_driver.py',*map(str,args)],stdout=sp.PIPE,stderr=sp.PIPE) for _ in range(2)]
+ for p in procs:p.communicate()
+ assert sorted(p.returncode for p in procs)==[0,1] and read()['rev']==1
+ print('T03 atomic local result, checkpoint and exclusive lock')
  assert read()['next']=='resume'
- print('T04 new process resumed')
- run('write',k,'Other',1,*args[4:],fail=True)
+ print('T04 new process resumes')
+ run('write',k,'Other',1,'ACTIVE','result','active.json','resume',fail=True)
  assert read()['rev']==1
- print('T05 other writer denied')
- run('write',k,'Work',1,'PASS','ok','proof','stop',fail=True)
- assert k in run('watch')
- Path('review').write_text('QA accepted sample')
- run('write',k,'Work',1,'PASS','ok','proof','stop','review')
+ print('T05 unauthorized local writer denied; race one winner')
+ run('write',k,'Work',1,'PASS','unverified','DATA.md','stop','MAPS.md',fail=True)
+ assert_watch(k)
+ proof(1,'PASS','ok')
+ run('write',k,'Work',1,'PASS','ok','proof.json','stop',fail=True)
+ os.environ.pop('PNL_GITHUB_QA_IDS',None)
+ review(1,'PASS')
+ run('write',k,'Work',1,'PASS','ok','proof.json','stop','review.json',fail=True)
+ assert_watch(k)
+ os.environ['PNL_GITHUB_QA_IDS']='987654321'
+ review(1,'PASS',reviewer='Work',reviewer_id=338784376)
+ run('write',k,'Work',1,'PASS','ok','proof.json','stop','review.json',fail=True)
+ assert_watch(k)
+ for path,field,value in [
+      ('pulls/7/reviews?per_page=100','state','DISMISSED'),
+      ('pulls/7/reviews?per_page=100','commit_id','c'*40),
+      ('pulls/7/reviews?per_page=100','body','{}'),
+      ('pulls/7','merged',False),
+      ('branches/main','protected',False),
+      ('contents/result.txt?ref='+'b'*40,'sha','0'*40)]:
+  review(1,'PASS');manipulate(path,field,value)
+  run('write',k,'Work',1,'PASS','ok','proof.json','stop','review.json',fail=True)
+  assert_watch(k)
+ review(1,'PASS')
+ run('write',k,'Work',1,'PASS','ok','proof.json','stop','review.json')
  assert k not in run('watch')
- print('T06 review required, reminder removed')
- run('read','PNL-APP-005','DATA',fail=True)
- print('T07 blocked prerequisite')
- run(*args,fail=True)
- assert read()['rev']==2
- print('T08 stale revision rejected')
+ print('T06 unrelated proof, no trust, self-review, dismissed/stale/unbound approval, unmerged result, unprotected main and changed artifact rejected; mock GitHub approval closes')
+ run('read','dependent','DATA',fail=True)
+ Path('BLOCKERS.md').write_text('corrupted unrelated evidence')
+ assert read('independent')['status']=='BLOCKED'
+ assert 'hold' in run('watch') and 'independent' in run('watch')
+ print('T07 dependency and corrupt-record isolation')
+ run(*args,fail=True);assert read()['rev']==2
+ print('T08 stale local revision rejected')
  assert read()['status']=='PASS'
- print('T09 offline read')
- Path('proof').write_text('changed')
+ print('T09 read without NotebookLM (mock GitHub QA)')
+ Path('result.txt').write_text('changed')
  run('read',k,'Work',fail=True)
- print('T10 altered evidence rejected')
+ assert_watch(k)
+ print('T10 tampered artifact causes PASS to reappear as blocker')
+ # terminal records without proof never silently disappear; future deferral only suppresses its own reminder.
+ v=db();v['falseclosed']=dict(v['independent'],status='CANCELLED')
+ v['deferred']=dict(v['independent'],status='DEFERRED',until='2099-01-01')
+ write_json('tasks.json',v)
+ v['malformed']=[];v['no_next']=dict(v['independent']);v['no_next'].pop('next');v['zzz_independent']=dict(v['independent']);write_json('tasks.json',v)
+ out=run('watch');assert 'falseclosed' in out and 'deferred' in out and 'zzz_independent' in out and 'malformed' in out and 'no_next' in out
+ proof(0,'DEFERRED','waiting',name='defer.json',key='independent',until='2099-01-01')
+ run('write','independent','Work',0,'DEFERRED','waiting','defer.json','recheck')
+ out=run('watch');assert not any(line.startswith('independent ') for line in out.splitlines())
+ v=db();v['independent']['until']='2099-02-01';write_json('tasks.json',v);assert any(line.startswith('independent ') for line in run('watch').splitlines())
+ print('WATCH invalid closure and deferral retained, bound future deferral suppressed, malformed-record isolation')

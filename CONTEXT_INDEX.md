@@ -1,5 +1,5 @@
 # CONTEXT_INDEX — kontrakt routera
-Wczytuj po AGENTS.md i PROJECT_STATE.md tylko NEXT_TASK.md oraz wskazane pliki. To indeks Markdown; automatyczny router nie został zaimplementowany.
+Wczytuj po AGENTS.md i PROJECT_STATE.md tylko NEXT_TASK.md oraz wskazane pliki. To indeks Markdown; router w kandydacie B3 lokalnie przetestowany; wdrożenie na main nieodebrane.
 
 | Zadanie | Dokumenty dodatkowe | Zakres źródeł |
 |---|---|---|
