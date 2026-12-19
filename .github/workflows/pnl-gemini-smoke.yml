@@ -1,0 +1,72 @@
+name: PNL Gemini integration smoke
+on:
+  push:
+    branches:
+      - gemini-integration-2026-12-19
+    paths:
+      - '.github/workflows/pnl-gemini-smoke.yml'
+permissions: {}
+concurrency:
+  group: pnl-gemini-smoke
+  cancel-in-progress: false
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Validate Gemini response without exposing key or raw output
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, os, sys, urllib.request, urllib.error
+
+          class RejectRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+
+          def validate(response):
+              try:
+                  parts = response["candidates"][0]["content"]["parts"]
+                  text = "".join(p.get("text", "") for p in parts if not p.get("thought"))
+                  decoded = json.loads(text)
+              except (KeyError, IndexError, TypeError, ValueError):
+                  return False
+              return decoded == {
+                  "task_id": "PNL-APP-003", "step_id": "E0.1",
+                  "status": "BLOCKED", "next": "INDEPENDENT_QA"
+              }
+
+          # This is a fixed synthetic request derived from public project status.
+          # It does NOT send any repository files, customer data or secret as content.
+          prompt = (
+              'Return only a JSON object with exactly four keys: task_id, step_id, status, next. '
+              'The public project task is PNL-APP-003 at E0.1; B3 has no independent QA evidence. '
+              'Select status BLOCKED and next INDEPENDENT_QA. Do not claim approval or close B3.'
+          )
+          key = os.environ.get("GEMINI_API_KEY", "")
+          if not key:
+              sys.exit("BLOCKED: API secret unavailable")
+          payload = {
+              "contents": [{"parts": [{"text": prompt}]}],
+              "generationConfig": {"responseMimeType": "application/json", "maxOutputTokens": 256}
+          }
+          req = urllib.request.Request(
+              "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+              data=json.dumps(payload).encode(),
+              headers={"Content-Type": "application/json", "x-goog-api-key": key},
+              method="POST",
+          )
+          try:
+              with urllib.request.build_opener(RejectRedirect()).open(req, timeout=40) as response:
+                  result = json.loads(response.read(131072))
+          except urllib.error.HTTPError as error:
+              sys.exit("BLOCKED: Gemini HTTP " + str(error.code))
+          except Exception:
+              sys.exit("BLOCKED: Gemini network or response error")
+          if not validate(result):
+              sys.exit("FAIL: model response did not match the fixed contract")
+          # Public log contains only validated, fixed values; never the raw model output.
+          print("GEMINI_SMOKE_PASS | task=PNL-APP-003 | step=E0.1 | project_status=BLOCKED | next=INDEPENDENT_QA")
+          PY
