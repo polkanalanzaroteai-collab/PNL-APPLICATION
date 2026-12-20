@@ -1,0 +1,31 @@
+name: B3 owner channel trial (PNL-APP-003, PR 6)
+run-name: B3 DRY_RUN_ONLY ${{ inputs.binding_sha256 }}
+on:
+  workflow_dispatch:
+    inputs:
+      binding_sha256:
+        description: SHA-256 of the reviewed B3 trial record for PR 6
+        type: string
+        required: true
+permissions: {}
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate dispatch origin and input format
+        shell: bash
+        env:
+          REF: ${{ github.ref }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+          RUN_SHA: ${{ github.sha }}
+          OWNER_ID: ${{ github.actor_id }}
+          REPO_ID: ${{ github.repository_id }}
+          ATTEMPT: ${{ github.run_attempt }}
+          DIGEST: ${{ inputs.binding_sha256 }}
+        run: |
+          set -eu
+          [[ "$REPO_ID" == 1500592046 && "$OWNER_ID" == 338784376 ]]
+          [[ "$REF" == refs/heads/main && "$ATTEMPT" == 1 ]]
+          [[ "$WORKFLOW_REF" == polkanalanzaroteai-collab/PNL-APPLICATION/.github/workflows/b3-owner.yml@refs/heads/main ]]
+          [[ "$WORKFLOW_SHA" == "$RUN_SHA" && "$DIGEST" =~ ^[0-9a-f]{64}$ ]]
