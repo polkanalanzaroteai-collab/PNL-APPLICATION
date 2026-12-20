@@ -91,17 +91,20 @@ except (state.Invalid,KeyError,ValueError,TypeError,OSError) as exc: sys.exit('B
   head='b'*40
   task=db()[k]
   before=sha('tasks.json')
-  binding=dict(TASK_ID=k,STEP_ID='E0.1',revision=1,head_sha=head,
+  binding=dict(TASK_ID=k,STEP_ID='E0.1',revision=1,head_sha=head,pr=7,
+               source_commit=task['source_commit'],author=task['owner'],
                proof_sha256=sha('proof.json'),run_id=42,run_attempt=1)
   qa=dict(binding,model='model-b',findings='synthetic review',decision='ACCEPT')
   owner=dict(binding,review_sha256=hashlib.sha256(canonical(qa)).hexdigest(),
              decision='ACCEPT_B3')
   api=json.loads(Path('fixture.json').read_text())
-  api['actions/runs/42']=dict(id=42,run_attempt=1,head_sha=head,event='pull_request',
+  api['pulls/7'].update(number=7,state='open',merged=False,merge_commit_sha=None)
+  link=dict(number=7,head={'sha':head},base={'ref':'main'})
+  api['actions/runs/42']=dict(id=42,pull_requests=[link],run_attempt=1,head_sha=head,event='pull_request',
       path='.github/workflows/pnl-b3-verification.yml',status='completed',
       conclusion='success',head_repository={'full_name':state.REPO})
   def preview():
-   state.preview_b3(k,task,head,'ok','proof.json',42)
+   state.preview_b3(k,task,head,'ok','proof.json',42,7)
   def reject(reason):
    try: preview()
    except state.Invalid as exc:
@@ -124,7 +127,22 @@ except (state.Invalid,KeyError,ValueError,TypeError,OSError) as exc: sys.exit('B
     with patch.object(state,'read_json',side_effect=lambda path:
           {k:dict(task,rev=2)} if path=='tasks.json' else json.loads(Path(path).read_text())):
      reject('stale task snapshot')
+    with patch.object(state,'github_get',wraps=api.__getitem__) as calls:
+     preview()
+     calls.assert_any_call('contents/result.txt?ref='+head)
+    original=Path('result.txt').read_bytes()
+    try:
+     Path('result.txt').write_bytes(b'changed')
+     reject('result artifact hash mismatch')
+    finally:
+     Path('result.txt').write_bytes(original)
     for record,field,value,reason in [
+      (api['pulls/7']['head'],'sha','c'*40,'B3 PR mismatch'),
+      (api['pulls/7'],'state','closed','B3 PR mismatch'),
+      (link,'number',8,'B3 run mismatch'),
+      (api['compare/'+task['source_commit']+'...'+head],'status','diverged','reviewed source not ancestor'),
+      (owner,'pr',8,'owner decision missing or mismatched'),
+      (qa,'source_commit','c'*40,'model review mismatch'),
       (owner,'head_sha','c'*40,'owner decision missing or mismatched'),
       (owner,'TASK_ID','other','owner decision missing or mismatched'),
       (qa,'findings','replaced','owner decision missing or mismatched'),
