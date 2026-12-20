@@ -84,6 +84,63 @@ except (state.Invalid,KeyError,ValueError,TypeError,OSError) as exc: sys.exit('B
  run('write',k,'Work',1,'PASS','ok','proof.json','stop',fail=True)
  os.environ.pop('PNL_GITHUB_QA_IDS',None)
  review(1,'PASS')
+ # Isolated pre-merge preview. No GitHub review or owner assertion from disk.
+ import state
+ from unittest.mock import patch
+ def solo_preview_tests():
+  head='b'*40
+  task=db()[k]
+  before=sha('tasks.json')
+  binding=dict(TASK_ID=k,STEP_ID='E0.1',revision=1,head_sha=head,
+               proof_sha256=sha('proof.json'),run_id=42,run_attempt=1)
+  qa=dict(binding,model='model-b',findings='synthetic review',decision='ACCEPT')
+  owner=dict(binding,review_sha256=hashlib.sha256(canonical(qa)).hexdigest(),
+             decision='ACCEPT_B3')
+  api=json.loads(Path('fixture.json').read_text())
+  api['actions/runs/42']=dict(id=42,run_attempt=1,head_sha=head,event='pull_request',
+      path='.github/workflows/pnl-b3-verification.yml',status='completed',
+      conclusion='success',head_repository={'full_name':state.REPO})
+  def preview():
+   state.preview_b3(k,task,head,'ok','proof.json',42)
+  def reject(reason):
+   try: preview()
+   except state.Invalid as exc:
+    assert str(exc)==reason,exc
+    print('SIM rejected:',exc)
+   else: raise AssertionError(reason)
+  with patch.object(state,'github_get',side_effect=api.__getitem__):
+   reject('authenticated B3 evidence unavailable')
+   with patch.object(state,'authenticated_b3_evidence') as source:
+    source.return_value=({'model-a','model-c'},qa,owner)
+    preview()
+    print('SIM consistent evidence accepted for preview only')
+    source.return_value=({'model-a'},qa,None)
+    reject('owner decision missing or mismatched')
+    source.return_value=({'model-a','model-b'},qa,owner)
+    reject('missing model provenance or self-review')
+    source.return_value=({'model-a'},qa,owner)
+    with patch.dict(task,rev=0):
+     reject('proof not bound to assignment')
+    with patch.object(state,'read_json',side_effect=lambda path:
+          {k:dict(task,rev=2)} if path=='tasks.json' else json.loads(Path(path).read_text())):
+     reject('stale task snapshot')
+    for record,field,value,reason in [
+      (owner,'head_sha','c'*40,'owner decision missing or mismatched'),
+      (owner,'TASK_ID','other','owner decision missing or mismatched'),
+      (qa,'findings','replaced','owner decision missing or mismatched'),
+      (qa,'revision',0,'model review mismatch'),
+      (api['actions/runs/42'],'head_sha','c'*40,'B3 run mismatch'),
+      (api['actions/runs/42'],'conclusion','failure','B3 run mismatch'),
+      (api['actions/runs/42'],'run_attempt',2,'model review mismatch'),
+      (api['contents/result.txt?ref='+head],'sha','0'*40,
+       'reviewed or canonical artifact differs from local evidence')]:
+     with patch.dict(record,{field:value}):
+      print('SIM mutate',field,end=' ')
+      reject(reason)
+  assert sha('tasks.json')==before
+  assert_watch(k)
+  print('SIM tasks.json unchanged; WATCH retained')
+ solo_preview_tests()
  run('write',k,'Work',1,'PASS','ok','proof.json','stop','review.json',fail=True)
  assert_watch(k)
  os.environ['PNL_GITHUB_QA_IDS']='987654321'

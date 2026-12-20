@@ -121,16 +121,7 @@ def verify_github_review(review, proof_name, artifacts):
     try: body=json.loads(item.get('body') or '')
     except ValueError as exc: raise Invalid('review missing structured proof binding') from exc
     check(body==expected,'GitHub review not bound to this proof')
-    for name in [proof_name,*artifacts]:
-        local=file_path(name).read_bytes()
-        blob=hashlib.sha1(b'blob '+str(len(local)).encode()+b'\0'+local).hexdigest()
-        for ref in dict.fromkeys((head,merge_sha,main_sha)):
-            result=github_get('contents/'+urllib.parse.quote(name,safe='/')+'?ref='+ref)
-            check(result.get('type')=='file' and result.get('sha')==blob,
-                  'reviewed or canonical artifact differs from local evidence')
-    # Confirm the reviewed source is in the reviewed result's ancestry.
-    ancestry=github_get('compare/'+review['source_commit']+'...'+head)
-    check(ancestry.get('status') in {'ahead','identical'},'reviewed source not ancestor')
+    verify_result_files([proof_name,*artifacts], (head,merge_sha,main_sha), review['source_commit'], head)
     # A merged PR is not proof of branch protection. The owner must verify
     # enforcement separately; refuse when main is not reported protected.
     rules=github_get('rules/branches/main')
@@ -160,6 +151,60 @@ def validate_proof(k, t, revision, status, actual, name):
     for path, sha in artifacts.items():
         check(digest(path)==sha, 'result artifact hash mismatch')
     return {name:digest(name), **artifacts}
+
+def verify_result_files(names, refs, source, head):
+    for name in names:
+        local=file_path(name).read_bytes()
+        blob=hashlib.sha1(b'blob '+str(len(local)).encode()+b'\0'+local).hexdigest()
+        for ref in dict.fromkeys(refs):
+            result=github_get('contents/'+urllib.parse.quote(name,safe='/')+'?ref='+ref)
+            check(result.get('type')=='file' and result.get('sha')==blob,
+                  'reviewed or canonical artifact differs from local evidence')
+    # Confirm the reviewed source is in the reviewed result's ancestry.
+    ancestry=github_get('compare/'+source+'...'+head)
+    check(ancestry.get('status') in {'ahead','identical'},'reviewed source not ancestor')
+
+def authenticated_b3_evidence(binding):
+    """Reserved for a trusted, external verifier of provenance, review and chat.
+    It must supply complete canonical author IDs and authenticate both decisions.
+    No candidate file, comment, environment flag or CLI fallback is trusted.
+    """
+    raise Invalid('authenticated B3 evidence unavailable')
+
+def preview_b3(k, t, head, actual, proof_name, run_id):
+    """Read-only experiment. Never called by write, validate_record or WATCH."""
+    check(k=='PNL-APP-003' and t['STEP_ID']=='E0.1' and t['status'] not in CLOSED
+          and type(run_id) is int and run_id>0 and isinstance(head,str)
+          and re.fullmatch(r'[0-9a-f]{40}',head), 'invalid B3 candidate')
+    snapshot=canonical(t)
+    manifest=validate_proof(k,t,t['rev'],'PASS',actual,proof_name)
+    run=github_get(f'actions/runs/{run_id}')
+    attempt=run.get('run_attempt')
+    check(run.get('id')==run_id and type(attempt) is int and attempt>0
+          and run.get('head_sha')==head and run.get('event')=='pull_request'
+          and run.get('head_repository',{}).get('full_name')==REPO
+          and run.get('path')=='.github/workflows/pnl-b3-verification.yml'
+          and run.get('status')=='completed' and run.get('conclusion')=='success',
+          'B3 run mismatch')
+    verify_result_files(manifest, (head,), t['source_commit'], head)
+    binding=dict(TASK_ID=k,STEP_ID=t['STEP_ID'],revision=t['rev'],head_sha=head,
+                 proof_sha256=manifest[proof_name],run_id=run_id,run_attempt=attempt)
+    authors,review,owner=authenticated_b3_evidence(binding.copy())
+    check(isinstance(review,dict) and review.get('decision')=='ACCEPT'
+          and all(review.get(key)==value for key,value in binding.items())
+          and isinstance(review.get('findings'),str) and review['findings'].strip(),
+          'model review mismatch')
+    model=review.get('model')
+    check(isinstance(authors,set) and authors and all(
+          isinstance(x,str) and re.fullmatch(r'[a-z0-9][a-z0-9._/-]*',x)
+          for x in [model,*authors]) and model not in authors,
+          'missing model provenance or self-review')
+    expected=dict(binding,decision='ACCEPT_B3',
+                  review_sha256=hashlib.sha256(canonical(review)).hexdigest())
+    check(owner==expected,'owner decision missing or mismatched')
+    check(validate_proof(k,t,t['rev'],'PASS',actual,proof_name)==manifest,
+          'candidate evidence changed')
+    check(canonical(read_json('tasks.json').get(k))==snapshot, 'stale task snapshot')
 
 def validate_review(k, t, revision, status, proof_name, review_name):
     review = read_json(review_name)
