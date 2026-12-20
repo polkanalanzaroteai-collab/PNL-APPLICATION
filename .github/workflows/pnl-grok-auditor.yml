@@ -1,130 +1,104 @@
-# .github/workflows/pnl-grok-auditor.yml
 name: PNL Grok independent auditor
 on:
+  pull_request:
+    paths:
+      - '.github/workflows/pnl-grok-auditor.yml'
+      - 'scripts/pnl_grok_audit.py'
+      - 'scripts/test_pnl_grok_audit.py'
   workflow_dispatch:
     inputs:
+      mode:
+        description: "auth: model metadata only; dry_run: GitHub evidence only; audit: paid"
+        type: choice
+        options: [auth, dry_run, audit]
+        default: auth
+      task_id:
+        description: "Canonical TASK_ID (required for dry_run/audit)"
+        type: string
       target_sha:
-        description: "SHA to audit (default: current main HEAD)"
-        required: false
+        description: "Full target commit SHA (required for dry_run/audit)"
         type: string
       pr_number:
-        description: "Optional PR number for diff scope"
-        required: false
+        description: "PR number (required for dry_run/audit)"
         type: string
-      task_id:
-        description: "TASK_ID from Dot"
-        required: true
-        type: string
-  # brak schedule – tylko na polecenie Dot / wskazany PR
+      confirm_paid:
+        description: "Explicit authorization for this paid request"
+        type: boolean
+        default: false
 permissions: {}
-concurrency:
-  group: pnl-grok-audit
-  cancel-in-progress: false
 jobs:
-  audit:
+  offline:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 3
+    permissions:
+      contents: read
     steps:
-      - name: Bounded Grok independent review
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s scripts -p test_pnl_grok_audit.py -v
+  dispatch:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: pnl-grok-dispatch
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+      actions: read
+    env:
+      MODE: ${{ inputs.mode }}
+      TASK_ID: ${{ inputs.task_id }}
+      TARGET_SHA: ${{ inputs.target_sha }}
+      PR_NUMBER: ${{ inputs.pr_number }}
+      CONFIRM_PAID: ${{ inputs.confirm_paid }}
+      PAID_ENABLED: ${{ vars.PNL_GROK_PAID_ENABLED }}
+      PREPAID_ONLY_VERIFIED: ${{ vars.PNL_GROK_PREPAID_ONLY_VERIFIED }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s scripts -p test_pnl_grok_audit.py -v
+      - name: Authenticate without inference
+        if: inputs.mode == 'auth'
         env:
           XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
-        shell: bash
-        run: |
-          python3 - <<'PY'
-          import json, os, re, sys, urllib.request, urllib.error
-
-          REPO = "polkanalanzaroteai-collab/PNL-APPLICATION"
-          MODEL = "grok-4.7"  # lub tańszy wariant po decyzji budżetowej
-          MAX_INPUT = 8000
-          MAX_OUTPUT = 1200
-
-          class RejectRedirect(urllib.request.HTTPRedirectHandler):
-              def redirect_request(self, req, fp, code, msg, headers, newurl):
-                  return None
-
-          def fetch(url, limit, headers=None, data=None):
-              req = urllib.request.Request(url, headers=headers or {}, data=data)
-              with urllib.request.build_opener(RejectRedirect()).open(req, timeout=40) as r:
-                  raw = r.read(limit + 1)
-                  if len(raw) > limit:
-                      raise ValueError("oversized")
-                  return raw
-
-          key = os.environ.get("XAI_API_KEY", "")
-          if not key:
-              sys.exit("BLOCKED: XAI_API_KEY unavailable")
-
-          # 1. Pobierz tylko kanoniczne pola z publicznego SHA
-          try:
-              meta = json.loads(fetch(
-                  f"https://api.github.com/repos/{REPO}/commits/main", 262144,
-                  {"Accept": "application/vnd.github+json", "User-Agent": "PNL-grok-auditor"}))
-              sha = meta["sha"]
-              if not re.fullmatch(r"[0-9a-f]{40}", sha):
-                  raise ValueError("invalid SHA")
-              root = f"https://raw.githubusercontent.com/{REPO}/{sha}/"
-              def fields(text):
-                  result = {}
-                  for k in ("TASK_ID", "STEP_ID", "PHASE", "STATUS", "NEXT"):
-                      m = re.findall(rf"^{k}:\s*(.+)$", text, re.M)
-                      if len(m) != 1:
-                          raise ValueError(f"missing {k}")
-                      result[k] = m[0].strip()
-                  return result
-              state = fields(fetch(root + "PROJECT_STATE.md", 32768).decode())
-              task = fields(fetch(root + "NEXT_TASK.md", 32768).decode())
-              if state != task:
-                  raise ValueError("state/task mismatch")
-          except Exception as e:
-              sys.exit(f"BLOCKED: canonical source {e}")
-
-          # 2. Minimalny prompt – tylko publiczne identyfikatory + instrukcja formatu
-          system = (
-              "You are independent technical reviewer of PNL-APPLICATION. "
-              "Advisory only. Do not approve, merge, close tasks or claim PASS. "
-              "Return exactly one Markdown block with keys: "
-              "TASK_ID, SHA, FINDINGS, EVIDENCE, STATUS, NEXT. "
-              "STATUS must be one of: NO_ISSUE_FOUND | ISSUES_FOUND | BLOCKED. "
-              "Keep under 800 tokens output. No secrets, no self-approval."
-          )
-          user = json.dumps({
-              "task_id": state["TASK_ID"],
-              "step_id": state["STEP_ID"],
-              "status": state["STATUS"],
-              "sha": sha,
-              "instruction": "Independent check of B3 evidence integrity only. List any self-approval or SHA mismatch."
-          }, ensure_ascii=False)
-
-          payload = {
-              "model": MODEL,
-              "messages": [
-                  {"role": "system", "content": system},
-                  {"role": "user", "content": user}
-              ],
-              "max_tokens": MAX_OUTPUT,
-              "temperature": 0.1
-          }
-
-          try:
-              raw = fetch(
-                  "https://api.x.ai/v1/chat/completions",
-                  131072,
-                  {"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
-                  json.dumps(payload).encode()
-              )
-              resp = json.loads(raw)
-              content = resp["choices"][0]["message"]["content"]
-          except urllib.error.HTTPError as e:
-              sys.exit(f"BLOCKED: xAI HTTP {e.code}")
-          except Exception as e:
-              sys.exit(f"BLOCKED: xAI error {type(e).__name__}")
-
-          # 3. Log tylko ustrukturyzowany wynik – nigdy klucza ani pełnego raw
-          print("PNL_GROK_AUDIT " + json.dumps({
-              "source_sha": sha,
-              "model": MODEL,
-              "advisory_only": True,
-              "task_id": state["TASK_ID"],
-              "report_excerpt": content[:1500]
-          }, ensure_ascii=False, sort_keys=True))
-          PY
+        run: python3 scripts/pnl_grok_audit.py auth
+      - name: Validate GitHub evidence and budget gate
+        if: inputs.mode != 'auth'
+        id: plan
+        run: python3 scripts/pnl_grok_audit.py plan
+      - name: Reserve daily request BEFORE billing
+        if: inputs.mode == 'audit'
+        uses: actions/upload-artifact@65462800fd760344b1a7b4382951275a0abb4808
+        with:
+          name: ${{ steps.plan.outputs.daily }}
+          path: grok-reservation.json
+          retention-days: 30
+          if-no-files-found: error
+      - name: Reserve exact task and SHA BEFORE billing
+        if: inputs.mode == 'audit'
+        uses: actions/upload-artifact@65462800fd760344b1a7b4382951275a0abb4808
+        with:
+          name: ${{ steps.plan.outputs.dedup }}
+          path: grok-reservation.json
+          retention-days: 30
+          if-no-files-found: error
+      - name: Single bounded advisory inference
+        if: inputs.mode == 'audit'
+        env:
+          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+        run: python3 scripts/pnl_grok_audit.py audit
+      - name: Preserve report (including blocked outcome)
+        if: always()
+        uses: actions/upload-artifact@65462800fd760344b1a7b4382951275a0abb4808
+        with:
+          name: pnl-grok-report-${{ github.run_id }}-${{ github.run_attempt }}
+          path: grok-report.json
+          retention-days: 30
+          if-no-files-found: warn
