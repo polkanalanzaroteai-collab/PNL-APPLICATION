@@ -43,12 +43,21 @@ def canonical(obj):
 REPO = 'polkanalanzaroteai-collab/PNL-APPLICATION'
 # No reviewer credentials or custom RSA keys. The trusted runtime supplies GitHub
 # account IDs approved by the owner; never take this list from a candidate PR.
+class RejectRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
 def github_get(path):
     url = 'https://api.github.com/repos/' + REPO + '/' + path
-    req = urllib.request.Request(url, headers={'Accept':'application/vnd.github+json',
-                                 'User-Agent':'PNL-state-QA', 'X-GitHub-Api-Version':'2022-11-28'})
+    headers={'Accept':'application/vnd.github+json',
+             'User-Agent':'PNL-state-QA','X-GitHub-Api-Version':'2022-11-28'}
+    # Optional existing authorized runtime token, never supplied by candidate proof.
+    token=os.environ.get('GH_TOKEN','')
+    if token:
+        headers['Authorization']='Bearer '+token
+    req=urllib.request.Request(url,headers=headers)
     try:
-        with urllib.request.urlopen(req,timeout=15) as response:
+        with urllib.request.build_opener(RejectRedirect()).open(req,timeout=15) as response:
             check(response.geturl().startswith('https://api.github.com/repos/'+REPO+'/'),
                   'unexpected API redirect')
             check(not response.headers.get('Link'), 'paginated evidence requires manual review')
@@ -73,6 +82,19 @@ def verify_github_review(review, proof_name, artifacts):
     check(info.get('merged') is True and info['base']['ref']=='main' and
           info['base']['repo']['full_name']==REPO and info['head']['repo']['full_name']==REPO and
           info['head']['sha']==head,'review not for merged canonical result')
+    merge_sha=info.get('merge_commit_sha')
+    check(isinstance(merge_sha,str) and bool(re.fullmatch(r'[0-9a-f]{40}',merge_sha)),
+          'missing merged result SHA')
+    # Pin canonical main once; a formerly merged PR is not proof of the current
+    # state after a revert or a changed artifact in the canonical branch.
+    main=github_get('branches/main')
+    check(main.get('protected') is True,'main protection not confirmed')
+    main_sha=main.get('commit',{}).get('sha')
+    check(isinstance(main_sha,str) and bool(re.fullmatch(r'[0-9a-f]{40}',main_sha)),
+          'missing canonical main SHA')
+    merged_ancestry=github_get('compare/'+merge_sha+'...'+main_sha)
+    check(merged_ancestry.get('status') in {'ahead','identical'},
+          'merged result not ancestor of current main')
     author=info['user']['id']
     check(author not in trusted, 'result author cannot be QA')
     reviews=github_get(f'pulls/{pr}/reviews?per_page=100')
@@ -89,6 +111,10 @@ def verify_github_review(review, proof_name, artifacts):
     check(reviewer in trusted and item.get('id')==rid and item.get('state')=='APPROVED' and
           item.get('commit_id')==head and item.get('user',{}).get('login')==review['reviewer'],
           'missing, stale, dismissed or untrusted GitHub approval')
+    permission=github_get('collaborators/'+urllib.parse.quote(review['reviewer'],safe='')+'/permission')
+    check(permission.get('user',{}).get('id')==reviewer and
+          permission.get('permission') in {'write','maintain','admin'},
+          'reviewer lacks verified repository write permission')
     # The independent reviewer explicitly binds the task, status and proof digest.
     expected={k:review[k] for k in ('TASK_ID','STEP_ID','revision','source_commit',
              'decision','proof_sha256')}
@@ -98,16 +124,15 @@ def verify_github_review(review, proof_name, artifacts):
     for name in [proof_name,*artifacts]:
         local=file_path(name).read_bytes()
         blob=hashlib.sha1(b'blob '+str(len(local)).encode()+b'\0'+local).hexdigest()
-        result=github_get('contents/'+urllib.parse.quote(name,safe='/')+'?ref='+head)
-        check(result.get('type')=='file' and result.get('sha')==blob,
-              'reviewed artifact differs from local evidence')
+        for ref in dict.fromkeys((head,merge_sha,main_sha)):
+            result=github_get('contents/'+urllib.parse.quote(name,safe='/')+'?ref='+ref)
+            check(result.get('type')=='file' and result.get('sha')==blob,
+                  'reviewed or canonical artifact differs from local evidence')
     # Confirm the reviewed source is in the reviewed result's ancestry.
     ancestry=github_get('compare/'+review['source_commit']+'...'+head)
     check(ancestry.get('status') in {'ahead','identical'},'reviewed source not ancestor')
     # A merged PR is not proof of branch protection. The owner must verify
     # enforcement separately; refuse when main is not reported protected.
-    check(github_get('branches/main').get('protected') is True,
-          'main protection not confirmed')
     rules=github_get('rules/branches/main')
     check(isinstance(rules,list) and any(
           r.get('type')=='pull_request' and
@@ -117,6 +142,8 @@ def verify_github_review(review, proof_name, artifacts):
           for r in rules),'required independent-review rules not confirmed')
     check(any(r.get('type')=='non_fast_forward' for r in rules),
           'force-push protection not confirmed')
+    check(github_get('branches/main').get('commit',{}).get('sha')==main_sha,
+          'main changed during verification')
 
 def validate_proof(k, t, revision, status, actual, name):
     proof = read_json(name)

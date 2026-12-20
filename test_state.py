@@ -42,14 +42,17 @@ except (state.Invalid,KeyError,ValueError,TypeError,OSError) as exc: sys.exit('B
   body={x:v[x] for x in ('TASK_ID','STEP_ID','revision','source_commit','decision','proof_sha256')}
   repo='polkanalanzaroteai-collab/PNL-APPLICATION'
   responses={
-    'pulls/7':{'merged':True,'base':{'ref':'main','repo':{'full_name':repo}},'head':{'sha':'b'*40,'repo':{'full_name':repo}},'user':{'id':338784376}},
+    'pulls/7':{'merged':True,'merge_commit_sha':'d'*40,'base':{'ref':'main','repo':{'full_name':repo}},'head':{'sha':'b'*40,'repo':{'full_name':repo}},'user':{'id':338784376}},
     'pulls/7/reviews?per_page=100':[{'id':11,'state':'APPROVED','commit_id':'b'*40,'user':{'id':reviewer_id,'login':reviewer},'body':json.dumps(body)}],
     'compare/'+'a'*40+'...'+'b'*40:{'status':'ahead'},
-    'branches/main':{'protected':True},
+    'branches/main':{'protected':True,'commit':{'sha':'e'*40}},
+    'compare/'+'d'*40+'...'+'e'*40:{'status':'ahead'},
+    'collaborators/'+reviewer+'/permission':{'permission':'write','user':{'id':reviewer_id}},
     'rules/branches/main':[{'type':'pull_request','parameters':{'required_approving_review_count':1,'dismiss_stale_reviews_on_push':True,'require_last_push_approval':True}},{'type':'non_fast_forward'}]}
   for path in [proof_name,'result.txt']:
    blob=Path(path).read_bytes()
-   responses['contents/'+path+'?ref='+'b'*40]={'type':'file','sha':hashlib.sha1(b'blob '+str(len(blob)).encode()+b'\0'+blob).hexdigest()}
+   for ref in ('b'*40,'d'*40,'e'*40):
+    responses['contents/'+path+'?ref='+ref]={'type':'file','sha':hashlib.sha1(b'blob '+str(len(blob)).encode()+b'\0'+blob).hexdigest()}
   write_json('fixture.json',responses)
  def manipulate(path,field,value):
   fixture=json.loads(Path('fixture.json').read_text())
@@ -92,6 +95,12 @@ except (state.Invalid,KeyError,ValueError,TypeError,OSError) as exc: sys.exit('B
       ('pulls/7/reviews?per_page=100','commit_id','c'*40),
       ('pulls/7/reviews?per_page=100','body','{}'),
       ('pulls/7','merged',False),
+      ('collaborators/Independent-test-QA/permission','permission','read'),
+      ('collaborators/Independent-test-QA/permission','user',{'id':1}),
+      ('pulls/7','merge_commit_sha','invalid'),
+      ('compare/'+'d'*40+'...'+'e'*40,'status','diverged'),
+      ('contents/result.txt?ref='+'d'*40,'sha','0'*40),
+      ('contents/result.txt?ref='+'e'*40,'sha','0'*40),
       ('branches/main','protected',False),
       ('contents/result.txt?ref='+'b'*40,'sha','0'*40)]:
   review(1,'PASS');manipulate(path,field,value)
@@ -100,7 +109,7 @@ except (state.Invalid,KeyError,ValueError,TypeError,OSError) as exc: sys.exit('B
  review(1,'PASS')
  run('write',k,'Work',1,'PASS','ok','proof.json','stop','review.json')
  assert k not in run('watch')
- print('T06 unrelated proof, no trust, self-review, dismissed/stale/unbound approval, unmerged result, unprotected main and changed artifact rejected; mock GitHub approval closes')
+ print('T06 unrelated proof, no trust, self-review, read-only or mismatched reviewer, dismissed/stale/unbound approval, unmerged result, unprotected main, divergent merge and changed canonical artifact rejected; mock GitHub approval closes')
  run('read','dependent','DATA',fail=True)
  Path('BLOCKERS.md').write_text('corrupted unrelated evidence')
  assert read('independent')['status']=='BLOCKED'
