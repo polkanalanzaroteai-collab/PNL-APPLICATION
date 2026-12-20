@@ -1,0 +1,25 @@
+name: PNL B3 verification
+on:
+  pull_request:
+    paths:
+      - 'state.py'
+      - 'test_state.py'
+      - 'tasks.json'
+      - '.github/workflows/pnl-b3-verification.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Verify isolated deterministic regressions
+        run: python3 test_state.py
+      - name: Read candidate checkpoint without writing
+        run: |
+          python3 state.py read PNL-APP-003 Work > /dev/null
+          python3 state.py watch

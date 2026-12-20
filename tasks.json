@@ -4,16 +4,17 @@
     "STEP_ID": "E0.1",
     "owner": "Work",
     "module": "STATE",
-    "rev": 2,
+    "rev": 3,
     "deps": [],
     "status": "BLOCKED",
     "expected": "SSOT i weryfikacja T01–T10",
-    "actual": "14/14 oraz MEMORY i ROADMAP. B1 i B2 zamknięte. B3 blokuje budowę. B4 dotyczy tylko Notebook MCP. B4 PASS w potwierdzonym zakresie technicznym: discovery, metadane, lista źródeł oraz odczyt po odnowieniu OAuth. Early-access blokuje treść; Google Testing wymaga ponownej autoryzacji po 7 dniach. Brak niezależnego QA.",
+    "actual": "B1/B2 zamknięte. B4 CANCELLED zakresu. Gemini API działa doradczo; pierwszy cykl harmonogramowy niepotwierdzony. Kandydat uproszczonego B3: lokalne T01–T10 i WATCH z fixture GitHub zaliczone; produkcyjny QA i automatyczna pętla niepotwierdzone.",
     "evidence": {
-      "BLOCKERS.md": "fbdaf1fc6ab19adfad1aff2889c90a58974f601de926ac7b07e948730412d52a",
-      "INTEGRATION_STATUS.md": "051d70385ae2882ed2e2264040e63cdb99652abe16a16f1502d961d90f40f3e0",
-      "logs/PNL-APP-003-B4-PASS-2026-12-18.md": "460ed68bc4a3bba18fc2f718bc0ed14adcb6c6e19f822b0744908bcf3954b216"
+      "BLOCKERS.md": "3361b1e19074a8dcb276f156376396a1e591bfac9e6cb59e4d749819d29d9608",
+      "INTEGRATION_STATUS.md": "3e6b6826013b03ba25abb2279cf92a8afdf724d135d78bbba09554c1ecd1e2d4",
+      "logs/PNL-APP-003-B3-GITHUB-2026-12-19.md": "a109a70e6a727f2b060d9376b13451b208733e2287387c8be3d15f5eb03eca23"
     },
-    "next": "Naprawić weryfikację dowodów PASS i niezależnej akceptacji QA przed zamykaniem przypomnień."
+    "next": "Zweryfikować nowego kandydata GitHub QA i ochronę main; wykonać pełny automatyczny cykl koordynatora; po niezależnym QA odebrać B3.",
+    "source_commit": "498cebb8f3b2b07e79a31d2f88ae41c836a6650f"
   }
 }
