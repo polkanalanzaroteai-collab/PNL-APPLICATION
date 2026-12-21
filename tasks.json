@@ -24,7 +24,7 @@
         "executor": "Work",
         "inputs": [
           "pull/3",
-          "actions/runs/50605053336"
+          "workflow_id:461180132@pr_sha"
         ],
         "prompt": "Odczytaj HEAD PR #3, recenzje, testy T01–T10 i brakujące dowody. Nie wykonuj kodu PR.",
         "expected": "SHA, recenzje, wyniki i luki z linkami",

@@ -36,7 +36,7 @@ jobs:
               with urllib.request.build_opener(Direct()).open(req, timeout=12) as res:
                   if res.headers.get("Link") or res.status != 200:
                       sys.exit("BLOCKED: incomplete data")
-                  return json.loads(res.read(262144))
+                  return json.loads(res.read(1048576))
           def task(sha):
               if not re.fullmatch("[a-f0-9]{40}", sha):
                   sys.exit("BLOCKED: SHA")
@@ -61,12 +61,25 @@ jobs:
           if head != new["pr_sha"] or not re.fullmatch("[a-f0-9]{40}", head):
               sys.exit("BLOCKED: stale PR")
           reviews = get("pulls/3/reviews?per_page=100")
-          run = get("actions/runs/50605053336")
-          if run["head_sha"] != head or get("pulls/3")["head"]["sha"] != head:
-              sys.exit("BLOCKED: evidence mismatch")
-          print(json.dumps(dict(task="PNL-E0-PR3", head=head, run_id=50605053336,
-              success=run["conclusion"] == "success", review_ids=[int(r["id"]) for r in reviews
+          runs = get("actions/runs?event=pull_request&head_sha=" + head + "&per_page=50")["workflow_runs"]
+          choices = [r for r in runs if r["workflow_id"] == 461180132
+                     and r["head_sha"] == head and r["event"] == "pull_request"
+                     and r["path"] == ".github/workflows/pnl-b3-verification.yml"
+                     and any(p["number"] == 3 for p in r["pull_requests"])]
+          if not choices or get("pulls/3")["head"]["sha"] != head:
+              sys.exit("BLOCKED: missing or stale evidence")
+          run = max(choices, key=lambda r: (r["run_number"], r["run_attempt"]))
+          state = "BLOCKED"
+          if run["status"] == "completed":
+              if run["conclusion"] == "success":
+                  state = "REVIEW"
+              elif run["conclusion"] in ("failure", "timed_out"):
+                  state = "FAIL"
+          print(json.dumps(dict(task="PNL-E0-PR3", head=head, run_id=int(run["id"]),
+              attempt=int(run["run_attempt"]), review_ids=[int(r["id"]) for r in reviews
               if r["commit_id"] == head and r["state"] == "APPROVED"],
               gaps="T01-T10 and reviewer independence require separate verification",
-              status="REVIEW")))
+              status=state)))
+          if state != "REVIEW":
+              sys.exit(state)
           PY

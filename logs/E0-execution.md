@@ -11,3 +11,7 @@ PNL-E0-PR3 | 07 | zapis odbioru na main | brak 06 | 06 | BLOCKED
 PNL-E0-PR3 | 08 | start kolejnej paczki | brak run | 07 | BLOCKED
 
 Reverse Proof: brak 08 → brak odbioru i zapisu → brak wykonania → jedynie paczka i odczyt. Wcześniejszy log zawiera mock QA. Nie zamyka B3.
+
+PNL-E0-PR3 | STATIC-02 | Kontrola wyboru wyniku | Odrębny agent wykrył stały run i REVIEW mimo błędu w 9c4b55f. Work zmienił wybór na aktualny wynik PR i SHA. Bez uruchomienia. | [zmiana](../.github/workflows/pnl-e0-inventory.yml) | BLOCKED dla odbioru środowiska
+
+Dot: zweryfikuj środowisko PNL-SEC-001 i odbiór nowego SHA. Nie powtarzaj testu 50605053336. Brak potwierdzenia podjęcia przez Dot.
