@@ -16,3 +16,7 @@ TASK_ID | STEP_ID | EXPECTED | ACTUAL | EVIDENCE | STATUS
 PNL-SEC-001 | E0 | Niezależna kontrola repozytorium i środowisk przed uruchomieniem wykonawców | Audyt statyczny main wykonany w ograniczonym zakresie, bez sprawdzanych wskaźników w przejrzanym materiale. Zabezpieczenia wykonawcze nie zostały wdrożone ani zweryfikowane. | SHA i linki powyżej | BLOCKED dla uruchamiania wykonawców; brak pełnego dowodu
 
 Następny krok: niezależny odczyt różnic dla dokładnego SHA dopuszczanego PR oraz bezpieczna, odczytowa inwentaryzacja rzeczywistej konfiguracji środowiska wykonawczego. Zmiana SHA lub konfiguracji wymaga kontroli zmienionych elementów. Nie zmieniono zasad odbioru, nie uznano B3 ani E0 za PASS.
+
+## Kontrola różnic PR #3
+
+Odrębny audytor wykonał odczyt [18 zmienionych ścieżek PR #3](https://github.com/polkanalanzaroteai-collab/PNL-APPLICATION/pull/3/files) dla HEAD `9828590c659be420ce48cb417c69360a078cfd75` i bazy `498cebb8f3b2b07e79a31d2f88ae41c836a6650f`. W przejrzanym zakresie nie stwierdzono badanych wskaźników, zmian konfiguracji agentów ani nowych zależności pakietowych. Nowy workflow ma uprawnienie odczytu i kontrolę czasu; wersję zewnętrznej akcji wskazano pełnym SHA i sprawdzono w repozytorium jej wydawcy (nie audytowano jej wnętrza). Kodu nie uruchomiono ponownie. Wynik nie jest odbiorem B3 ani potwierdzeniem środowiska. Jeśli potrzebne będzie wykonanie, sprawdzić tylko konkretne, odizolowane środowisko: bez sekretów projektu, współdzielonych katalogów i zbędnych uprawnień, z ograniczoną komunikacją sieciową.
