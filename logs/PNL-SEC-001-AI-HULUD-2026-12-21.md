@@ -1,0 +1,18 @@
+# PNL-SEC-001 · E0 · Wstępny audyt AI-Hulud
+
+Data: 2026-12-21 (Atlantic/Canary). Badany `main`: `498cebb8f3b2b07e79a31d2f88ae41c836a6650f`. Kontrolę statyczną wykonał odrębny audytor AI Security Audit, bez zmian w repozytorium i bez wykonywania jego kodu. Koordynator odnotował wynik. Raport jest częściowy; nie zastępuje niezależnego odbioru w GitHub.
+
+## Dowody i ograniczenia
+
+- Przejrzano wykazy zmian 16 commitów historii `main`: [porównanie GitHub](https://github.com/polkanalanzaroteai-collab/PNL-APPLICATION/compare/a42636a81ec4b308487effe9a8f09e4174fc379b...498cebb8f3b2b07e79a31d2f88ae41c836a6650f). Pięć wskazanych ścieżek (`.github/setup.js`, `.claude/settings.json`, `.gemini/settings.json`, `.cursor/rules/`, `.vscode/tasks.json`) nie występowało w sprawdzonym zakresie. W sprawdzanych przebiegach i historii nie znaleziono odwołań do `deploy-pipeline-action`. Nie jest to stwierdzenie o wszystkich gałęziach i logach.
+- Przejrzano [workflow koordynatora](https://github.com/polkanalanzaroteai-collab/PNL-APPLICATION/blob/498cebb8f3b2b07e79a31d2f88ae41c836a6650f/.github/workflows/pnl-gemini-coordinator.yml) i [workflow smoke](https://github.com/polkanalanzaroteai-collab/PNL-APPLICATION/blob/498cebb8f3b2b07e79a31d2f88ae41c836a6650f/.github/workflows/pnl-gemini-smoke.yml) jako tekst. Nie stwierdzono zewnętrznych kroków `uses:`, instalacji pakietów ani uruchamiania pobranych skryptów w tych plikach. Nie odczytywano wartości kluczy.
+- [AGENTS.md](https://github.com/polkanalanzaroteai-collab/PNL-APPLICATION/blob/498cebb8f3b2b07e79a31d2f88ae41c836a6650f/AGENTS.md#L17) i [TOOLS.md](https://github.com/polkanalanzaroteai-collab/PNL-APPLICATION/blob/498cebb8f3b2b07e79a31d2f88ae41c836a6650f/TOOLS.md#L2-L10) nie są dowodem weryfikacji pochodzenia i wersji skilli faktycznie zainstalowanych w środowisku. Przed użyciem potrzebna jest inwentaryzacja źródeł, zatwierdzonych wersji i rzeczywistych uprawnień.
+- Poza zakresem: otwarte PR-y, pozostałe gałęzie, środowiska uruchomieniowe, realnie zainstalowane skille i integracje MCP, efektywne uprawnienia agentów i zakresy kluczy, zewnętrzne potoki oraz historyczne logi i artefakty uruchomień.
+
+## Reverse Proof / Chain-of-State
+
+TASK_ID | STEP_ID | EXPECTED | ACTUAL | EVIDENCE | STATUS
+--- | --- | --- | --- | --- | ---
+PNL-SEC-001 | E0 | Niezależna kontrola repozytorium i środowisk przed uruchomieniem wykonawców | Audyt statyczny main wykonany w ograniczonym zakresie, bez sprawdzanych wskaźników w przejrzanym materiale. Zabezpieczenia wykonawcze nie zostały wdrożone ani zweryfikowane. | SHA i linki powyżej | BLOCKED dla uruchamiania wykonawców; brak pełnego dowodu
+
+Następny krok: niezależny odczyt różnic dla dokładnego SHA dopuszczanego PR oraz bezpieczna, odczytowa inwentaryzacja rzeczywistej konfiguracji środowiska wykonawczego. Zmiana SHA lub konfiguracji wymaga kontroli zmienionych elementów. Nie zmieniono zasad odbioru, nie uznano B3 ani E0 za PASS.
