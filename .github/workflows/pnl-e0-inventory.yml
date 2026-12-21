@@ -85,7 +85,14 @@ jobs:
                   state = "REVIEW"
               elif run["conclusion"] in ("failure", "timed_out"):
                   state = "FAIL"
-          print(json.dumps(dict(task="PNL-E0-PR3", head=head, run_id=int(run["id"]),
+          evidence_run_id = int(run["id"])
+          if (get("git/ref/heads/main")["object"]["sha"] != sha
+                  or get("pulls/3")["head"]["sha"] != head):
+              sys.exit("BLOCKED: stale reservation or PR")
+          print(json.dumps(dict(task="PNL-E0-PR3", head=head,
+              reservation_sha=sha, previous_sha=before,
+              adapter_run_id=int(os.environ["GITHUB_RUN_ID"]),
+              evidence_run_id=evidence_run_id, run_id=evidence_run_id,
               run_url="https://github.com/polkanalanzaroteai-collab/PNL-APPLICATION/actions/runs/" + str(int(run["id"])),
               attempt=int(run["run_attempt"]), review_urls=["https://github.com/polkanalanzaroteai-collab/PNL-APPLICATION/pull/3#pullrequestreview-" + str(int(r["id"])) for r in reviews
               if r["commit_id"] == head and r["state"] == "APPROVED"] or ["NO_APPROVAL"],
