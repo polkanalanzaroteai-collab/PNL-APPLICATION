@@ -1,0 +1,12 @@
+{
+  "TASK_ID": "PNL-APP-003",
+  "STEP_ID": "E0.1",
+  "revision": 3,
+  "status": "BLOCKED",
+  "actual": "Inwentaryzacja PR #3 bez niezależnego APPROVED i bez pełnego cyklu.",
+  "source_commit": "498cebb8f3b2b07e79a31d2f88ae41c836a6650f",
+  "author": "Work",
+  "artifacts": {
+    "logs/E0-inventory-20261221.md": "22a0c99296222ab0513709a00e8a0c083029548395e22d2307b88cbf62e94ec3"
+  }
+}

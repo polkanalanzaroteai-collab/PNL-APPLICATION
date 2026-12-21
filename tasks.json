@@ -38,12 +38,16 @@
         "max_output_tokens": 1200,
         "timeout_seconds": 180,
         "max_attempts": 1,
-        "attempts": 0,
+        "attempts": 1,
         "base_sha": "498cebb8f3b2b07e79a31d2f88ae41c836a6650f",
         "pr_sha": "9828590c659be420ce48cb417c69360a078cfd75",
-        "status": "QUEUED",
+        "status": "REVIEW",
         "writes": [],
-        "evidence": []
+        "evidence": [
+          "logs/E0-inventory-20261221.md"
+        ],
+        "channel": "Work-session",
+        "actual": "Inwentaryzacja w sesji, bez dispatch Actions."
       }
     ]
   }

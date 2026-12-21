@@ -30,3 +30,5 @@ Adapter pnl-e0-inventory.yml obsługuje wyłącznie PNL-E0-PR3. Po akceptacji ko
 
 ## Przekazanie do Dot
 Tasks prowadzi pracę bez oczekiwania na następny termin. Przy niedostępności kanału przed startem wybierz innego uprawnionego wykonawcę w budżecie lub niezależne zadanie. Po niepewnym starcie najpierw ustal stan. Nie ponawiaj symulacji. Dot odbiera nowe dowody przez istniejący PR i kontroluje bezczynność. Brak potwierdzenia nie jest odbiorem. Odczytowa analiza w Plus nie zastępuje formalnego QA. Przy niezmienionych danych nie generuj ponownie tej samej paczki.
+
+INVENTORY wykonano już w sesji Work. Nie cofaj REVIEW do QUEUED. Adapter nie przejął tej pracy. Dla nowego zlecenia potrzebny jest odrębny identyfikator i przegląd obsługi tego ID.
