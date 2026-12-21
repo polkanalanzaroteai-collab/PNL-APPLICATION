@@ -1,0 +1,72 @@
+name: PNL E0 inventory
+on:
+  push:
+    branches: [main]
+    paths: ['tasks.json']
+permissions:
+  contents: read
+  pull-requests: read
+  actions: read
+concurrency:
+  group: pnl-e0-pr3-inventory
+  cancel-in-progress: false
+jobs:
+  inventory:
+    if: github.repository == 'polkanalanzaroteai-collab/PNL-APPLICATION' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Read reservation and PR metadata only
+        env:
+          BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          python3 -I -S - <<'PY'
+          import json, os, re, urllib.request, sys
+          root = "https://api.github.com/repos/polkanalanzaroteai-collab/PNL-APPLICATION/"
+          class Direct(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args):
+                  return None
+          def get(path, raw=False):
+              headers = {"Authorization": "Bearer " + os.environ["GH_TOKEN"]}
+              if raw:
+                  headers["Accept"] = "application/vnd.github.raw+json"
+              req = urllib.request.Request(root + path, headers=headers)
+              with urllib.request.build_opener(Direct()).open(req, timeout=12) as res:
+                  if res.headers.get("Link") or res.status != 200:
+                      sys.exit("BLOCKED: incomplete data")
+                  return json.loads(res.read(262144))
+          def task(sha):
+              if not re.fullmatch("[a-f0-9]{40}", sha):
+                  sys.exit("BLOCKED: SHA")
+              rows = get("contents/tasks.json?ref=" + sha, True)["PNL-APP-003"].get("execution", [])
+              hit = [r for r in rows if r["id"] == "PNL-E0-PR3"]
+              if len(hit) > 1:
+                  sys.exit("BLOCKED: duplicate")
+              return hit[0] if hit else {}
+          sha = os.environ["GITHUB_SHA"]
+          new = task(sha)
+          if new.get("status") != "ASSIGNED":
+              print("SKIP: no reservation")
+              sys.exit(0)
+          old = task(os.environ["BEFORE"])
+          if (old.get("status") != "QUEUED" or old.get("attempts") != 0
+                  or new != dict(old, status="ASSIGNED", attempts=1)
+                  or new["max_attempts"] != 1 or new["deps"] or new["writes"]
+                  or new["max_eur"] != 0 or new["executor"] != "Work"
+                  or get("git/ref/heads/main")["object"]["sha"] != sha):
+              sys.exit("BLOCKED: reservation")
+          head = get("pulls/3")["head"]["sha"]
+          if head != new["pr_sha"] or not re.fullmatch("[a-f0-9]{40}", head):
+              sys.exit("BLOCKED: stale PR")
+          reviews = get("pulls/3/reviews?per_page=100")
+          run = get("actions/runs/50605053336")
+          if run["head_sha"] != head or get("pulls/3")["head"]["sha"] != head:
+              sys.exit("BLOCKED: evidence mismatch")
+          print(json.dumps(dict(task="PNL-E0-PR3", head=head, run_id=50605053336,
+              success=run["conclusion"] == "success", review_ids=[int(r["id"]) for r in reviews
+              if r["commit_id"] == head and r["state"] == "APPROVED"],
+              gaps="T01-T10 and reviewer independence require separate verification",
+              status="REVIEW")))
+          PY

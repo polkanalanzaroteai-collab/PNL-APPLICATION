@@ -4,16 +4,47 @@
     "STEP_ID": "E0.1",
     "owner": "Work",
     "module": "STATE",
-    "rev": 2,
+    "rev": 3,
     "deps": [],
     "status": "BLOCKED",
     "expected": "SSOT i weryfikacja T01–T10",
     "actual": "14/14 oraz MEMORY i ROADMAP. B1 i B2 zamknięte. B3 blokuje budowę. B4 dotyczy tylko Notebook MCP. B4 PASS w potwierdzonym zakresie technicznym: discovery, metadane, lista źródeł oraz odczyt po odnowieniu OAuth. Early-access blokuje treść; Google Testing wymaga ponownej autoryzacji po 7 dniach. Brak niezależnego QA.",
     "evidence": {
       "BLOCKERS.md": "fbdaf1fc6ab19adfad1aff2889c90a58974f601de926ac7b07e948730412d52a",
-      "INTEGRATION_STATUS.md": "051d70385ae2882ed2e2264040e63cdb99652abe16a16f1502d961d90f40f3e0",
+      "INTEGRATION_STATUS.md": "d6c3cf8cfc89ef70b5ddf0da51ba47a2e94754869645e26ba99d5e9971b2b060",
       "logs/PNL-APP-003-B4-PASS-2026-12-18.md": "460ed68bc4a3bba18fc2f718bc0ed14adcb6c6e19f822b0744908bcf3954b216"
     },
-    "next": "Naprawić weryfikację dowodów PASS i niezależnej akceptacji QA przed zamykaniem przypomnień."
+    "next": "Naprawić weryfikację dowodów PASS i niezależnej akceptacji QA przed zamykaniem przypomnień.",
+    "execution": [
+      {
+        "id": "PNL-E0-PR3",
+        "step": "INVENTORY",
+        "stage": "E0",
+        "priority": 1,
+        "executor": "Work",
+        "inputs": [
+          "pull/3",
+          "actions/runs/50605053336"
+        ],
+        "prompt": "Odczytaj HEAD PR #3, recenzje, testy T01–T10 i brakujące dowody. Nie wykonuj kodu PR.",
+        "expected": "SHA, recenzje, wyniki i luki z linkami",
+        "acceptance": [
+          "HEAD zgodny",
+          "Oddziel mock QA od niezależnego APPROVED",
+          "Każdy wynik ma URL lub jawny brak"
+        ],
+        "deps": [],
+        "max_eur": 0,
+        "max_output_tokens": 1200,
+        "timeout_seconds": 180,
+        "max_attempts": 1,
+        "attempts": 0,
+        "base_sha": "498cebb8f3b2b07e79a31d2f88ae41c836a6650f",
+        "pr_sha": "9828590c659be420ce48cb417c69360a078cfd75",
+        "status": "QUEUED",
+        "writes": [],
+        "evidence": []
+      }
+    ]
   }
 }
