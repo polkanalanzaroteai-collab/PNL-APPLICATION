@@ -14,7 +14,7 @@
       "logs/PNL-E0-B3-LIVE-001-proof.json": "cd943bb5099f3664791e3e20f48240be2c95e77aef464d1d30db244a9e8f5d49",
       "logs/PNL-E0-B3-LIVE-001-inventory.json": "e44d1deae19c4dfa53c6f8fe717dc88b08671d5af8fba61ae142f80dbbe4daf7"
     },
-    "next": "PNL-E0-B3-DISPATCH-001: potwierdzić jedno rzeczywiste automatyczne przekazanie kolejnego zadania po zatwierdzonym zapisie rev4 (bez płatnego API), z ID sesji/przydziału, SHA, wynikiem i niezależnym odbiorem. Dopiero po pełnym cyklu przygotować terminalny proof i poświadczenie właściciela solo-nopaid-v1. B3 BLOCKED.",
+    "next": "PNL-E0-B3-FINAL-PROOF-001: zweryfikować propozycję końcowego dowodu z dokładnym CI/PR, niezależnym raportem Security Audit/Gemini i autentycznym poświadczeniem właściciela konkretnego wyniku. Zweryfikować terminalny zapis tylko w chronionym zaufanym runtime; do tego czasu canonical rev4 BLOCKED. Bez ponawiania testów i bez kosztów.",
     "proof": "logs/PNL-E0-B3-LIVE-001-proof.json"
   }
 }
