@@ -1,16 +1,16 @@
-# Punkt wznowienia · 17.12.2026 · rewizja 1
+# Punkt wznowienia · 22.12.2026 · rewizja 3
 TASK_ID: PNL-APP-003
 STEP_ID: E0.1
 PHASE: E0
 STATUS: BLOCKED
 EXPECTED: spójne wznowienie pracy, kontrola współpracy i dowody T01–T10.
-ACTUAL: 14 dokumentów V2.0 na main, potwierdzony odczyt Work i QA, dodatkowe MEMORY.md i ROADMAP.md. Poprzedni audyt wykazał błędy. Brak odbioru końcowego.
-EVIDENCE: [Reverse Proof](./logs/PNL-APP-003-REVERSE-PROOF-2fc9326.md), [integracje](./INTEGRATION_STATUS.md), [blokady](./BLOCKERS.md).
-NEXT: Naprawić weryfikację dowodów PASS i niezależnej akceptacji QA przed zamykaniem przypomnień.
+ACTUAL: 14 dokumentów V2.0 na main; odczyt Work i QA, MEMORY.md i ROADMAP.md. Poprawkę walidatora B3 scalono w PR #3, CI exact HEAD 51040489372 zakończyło się sukcesem. Security Audit: kontrola kodu zakończona, brak odbioru live. Grok 51060539544: nieudane zapytanie, koszt i wynik niepotwierdzone. B3 BLOCKED.
+EVIDENCE: [Reverse Proof](./logs/PNL-APP-003-REVERSE-PROOF-2fc9326.md), [integracje](./INTEGRATION_STATUS.md), [blokady](./BLOCKERS.md), [PR #3 CI](https://github.com/polkanalanzaroteai-collab/PNL-APPLICATION/actions/runs/51040489372), [Security Audit](https://github.com/polkanalanzaroteai-collab/PNL-APPLICATION/pull/3#issuecomment-7951448868), [Grok – failure](https://github.com/polkanalanzaroteai-collab/PNL-APPLICATION/actions/runs/51060539544).
+NEXT: Kontynuować bez płatnych zapytań: PNL-E0-B3-LIVE-001, jeden rzeczywisty śledzony przydział w izolowanej gałęzi, dowód wyniku związany z TASK_ID i SHA oraz niezależny odbiór; nie zamykać B3 bez dowodów przejścia stanu.
 MODULE: MEMORY / SSOT
-BASE_HEAD: 7fb54c530b578df4683d65e8008847d105c1fb1f
+BASE_HEAD: 642d448a8c412bdfbe8d3f90db2bc979ab291584
 Wersję zapisu odczytaj z historii Git bieżącego pliku. Nie używaj BASE_HEAD jako bieżącego HEAD.
-COMPLETED: B1 i B2 w zakresie odczytu i dokumentacji. Nie powtarzaj konfiguracji repozytorium ani tworzenia notatnika.
+COMPLETED: B1 i B2 w zakresie odczytu i dokumentacji; PR #3 scalony, exact-head CI i zakresowa kontrola Security Audit potwierdzone. Nie powtarzaj konfiguracji ani aktualnych testów.
 BLOCKERS: B3 blokuje budowę. B4 PASS w potwierdzonym zakresie technicznym; ograniczenia poniżej.
 REQUIRED_CONTEXT: według NEXT_TASK.md i CONTEXT_INDEX.md.
 
@@ -29,3 +29,10 @@ B4_STATUS: PASS (potwierdzony zakres techniczny)
 B4 PASS w potwierdzonym zakresie: discovery pięciu narzędzi, get_notebook, list_sources i odczyty po wymuszonym odnowieniu OAuth (expires_in 3599). Dowód: [raport B4](./logs/PNL-APP-003-B4-PASS-2026-12-18.md). Odczyt treści read_source_content pozostaje BLOCKED przez early-access. Google OAuth Testing wymaga ponownej autoryzacji po 7 dniach od ostatniej zgody; dokładnego czasu wygaśnięcia nie potwierdzono. Brak niezależnego audytu QA; PASS dotyczy testów technicznych, nie pełnej funkcjonalności Notebook ani odbioru E0.
 COMPLETED_B4: wykrywanie narzędzi w tej sesji, odczyt notebooka i źródeł, odnowienie OAuth i ponowny odczyt. Freefall Drive: Safari potwierdzone na ekranie.
 NEXT_B4: ponowna autoryzacja najpóźniej po 7 dniach od ostatniej zgody; odczyt treści dopiero po uzyskaniu early-access. Nie powtarzać konfiguracji. B3 oraz status E0 pozostają bez zmian.
+
+## Aktualizacja B3 · 22.12.2026 · PNL-E0-CHECKPOINT-20261222
+- STEP_ID: E0.1/B3; BASE_SHA: 642d448a8c412bdfbe8d3f90db2bc979ab291584; STATUS: BLOCKED (PNL-APP-003 rev 3).
+- [PR #3](https://github.com/polkanalanzaroteai-collab/PNL-APPLICATION/pull/3): HEAD f98a07c996cfc19d6ee1af5a1ed72c7db94c2907, merge dd31515d1e354aa360e002d0bfa48f881ef4f91d. [CI 51040489372](https://github.com/polkanalanzaroteai-collab/PNL-APPLICATION/actions/runs/51040489372) success na tym HEAD. Testy brakujących pinów nie potwierdzają skutecznego odbioru live.
+- [Security Audit](https://github.com/polkanalanzaroteai-collab/PNL-APPLICATION/pull/3#issuecomment-7951448868): odrębna kontrola kodu wskazuje wymóg niezależnych pinów i dowodów; komentarz na koncie właściciela, nie formalne APPROVED ani podpis kryptograficzny.
+- [Grok 51060539544](https://github.com/polkanalanzaroteai-collab/PNL-APPLICATION/actions/runs/51060539544), attempt 1: zbieranie dowodów i obie rezerwacje success; pojedyncze inference failure (64 s), raport zachowany; dokładna przyczyna i koszt nieznane. Brak uprawnionej ponownej próby ani drugiego płatnego zapytania. Nie deklarować wyniku recenzji.
+- B4 techniczny PASS pozostaje bez zmian. B3: brak dowodu pełnego cyklu przydział → wykonanie → niezależny odbiór → zapis stanu → kolejny krok. Nie zmieniono tasks.json, walidatora ani reguł main. Następny krok jak w NEXT_TASK.md.
