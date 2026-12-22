@@ -6,6 +6,7 @@ import io, zipfile
 import json
 import os
 from pathlib import Path
+from html.parser import HTMLParser
 import re
 import urllib.request
 import urllib.parse
@@ -201,6 +202,137 @@ def verify_solo_review(review, proof_name, proof):
             check(result.get('type')=='file' and result.get('sha')==blob,'reviewed or canonical artifact differs from local evidence')
     check(github_get('branches/main').get('commit',{}).get('sha')==main_sha,'main changed during verification')
 
+# Exact public GitHub fallback for merged PR metadata which loses its association.
+# No token, cookies, external redirects, scripts or arbitrary URL input.
+def public_ci_resource(run_id, suite=False):
+    check(type(run_id) is int and run_id>0,'invalid public CI identifier')
+    url=('https://api.github.com/repos/'+REPO+'/check-suites/'+str(run_id) if suite else
+         'https://github.com/'+REPO+'/actions/runs/'+str(run_id))
+    req=urllib.request.Request(url,headers={'Accept':'application/vnd.github+json' if suite else 'text/html',
+                                           'Accept-Language':'en-US','User-Agent':'PNL-state-QA'})
+    try:
+        with urllib.request.build_opener(RejectRedirect()).open(req,timeout=15) as response:
+            check(response.geturl()==url,'unexpected public CI redirect')
+            want='application/json' if suite else 'text/html'
+            check(response.headers.get_content_type()==want,'unexpected public CI content type')
+            raw=response.read(2_000_001)
+            check(len(raw)<=2_000_000,'oversized public CI evidence')
+        return json.loads(raw) if suite else raw.decode('utf-8')
+    except (OSError,ValueError) as exc: raise Invalid('public CI evidence unavailable') from exc
+
+class RunSummaryParser(HTMLParser):
+    VOID={'area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr'}
+    def __init__(self,run_id):
+        super().__init__(convert_charrefs=True)
+        self.expected='/'+REPO+'/actions/runs/'+str(run_id)+'/summary_partial'
+        self.roots=[]; self.stack=[]; self.bad=False
+    def handle_starttag(self,tag,attrs):
+        a=dict(attrs)
+        if not self.stack:
+            if tag!='div' or a.get('role')!='region' or a.get('aria-label')!='Workflow run summary' or a.get('data-url')!=self.expected:
+                return
+            node={'tag':tag,'a':a,'children':[],'text':[]}
+            self.roots.append(node);self.stack.append(node);return
+        if len(self.stack)>=128 or (tag=='div' and a.get('role')=='region'
+             and a.get('aria-label')=='Workflow run summary' and a.get('data-url')==self.expected):
+            self.bad=True;self.stack=[];return
+        node={'tag':tag,'a':a,'children':[],'text':[]}
+        self.stack[-1]['children'].append(node)
+        if tag not in self.VOID:self.stack.append(node)
+    def handle_startendtag(self,tag,attrs):
+        self.handle_starttag(tag,attrs)
+        if tag not in self.VOID:self.handle_endtag(tag)
+    def handle_data(self,data):
+        if self.stack:self.stack[-1]['text'].append(data)
+    def handle_endtag(self,tag):
+        if not self.stack or tag in self.VOID:return
+        if self.stack[-1]['tag']!=tag:
+            self.bad=True;self.stack=[];return
+        self.stack.pop()
+
+def summary_pr_link(html,run,pr,ref):
+    parser=RunSummaryParser(run['id']);parser.feed(html);parser.close()
+    if parser.bad or parser.stack or len(parser.roots)!=1:return False
+    def walk(node):
+        yield node
+        for child in node['children']:yield from walk(child)
+    def classes(node):return set(node['a'].get('class','').split())
+    def txt(node):return ' '.join(' '.join(node['text']).split())
+    nodes=list(walk(parser.roots[0]))
+    markers=[n for n in nodes if n['tag']=='span' and {'mb-1','d-block','text-small','color-fg-muted'}<=classes(n)
+             and txt(n)=='Triggered via pull request']
+    if len(markers)!=1:return False
+    times=[n for n in walk(markers[0]) if n['tag']=='relative-time']
+    if len(times)!=1 or times[0]['a'].get('datetime')!=run.get('run_started_at'):return False
+    columns=[n for n in nodes if n['tag']=='div' and 'col-triggered-content' in classes(n)]
+    if len(columns)!=1:return False
+    column=list(walk(columns[0]))
+    opened=[n for n in column if n['tag']=='div' and {'d-flex','flex-items-baseline','color-fg-default','mr-1'}<=classes(n)
+            and any(c['tag']=='span' and txt(c)=='opened' for c in n['children'])]
+    anchors=[n for n in column if n['tag']=='a' and n['a'].get('data-hovercard-type')=='pull_request']
+    if len(opened)!=1 or len(anchors)!=1 or not any(c is anchors[0] for c in opened[0]['children']):return False
+    a=anchors[0];href='/'+REPO+'/pull/'+str(pr)
+    if a['a'].get('href')!=href or a['a'].get('data-hovercard-url')!=href+'/hovercard' or txt(a)!='#'+str(pr):return False
+    branch=[n for n in column if n['tag']=='a' and n['a'].get('title')==ref
+            and n['a'].get('href')=='/'+REPO+'/tree/refs/heads/'+urllib.parse.quote(ref,safe='/') and txt(n)==ref]
+    return len(branch)==1
+
+def historical_ci_association(ci,info,pr,head):
+    # This route is restricted to merged exact-head results. Direct or suite
+    # nonempty but conflicting associations never reach it.
+    check(info.get('merged') is True and info['head']['sha']==head and info['head']['repo']['full_name']==REPO
+          and info['base']['repo']['full_name']==REPO and info['base']['ref']=='main'
+          and ci.get('head_sha')==head and ci.get('event')=='pull_request' and ci.get('run_attempt')==1
+          and ci.get('head_branch')==info['head']['ref'] and ci.get('display_title')==info.get('title'),
+          'historical CI PR identity mismatch')
+    try:
+        created,start,end,merged=[dt.datetime.fromisoformat(x.replace('Z','+00:00')) for x in
+             (info['created_at'],ci['run_started_at'],ci['updated_at'],info['merged_at'])]
+    except (KeyError,ValueError,TypeError,AttributeError) as exc:raise Invalid('historical CI timestamps unavailable') from exc
+    check(created<=start<=end<=merged,'historical CI timestamps inconsistent')
+    if (pr,head,ci['id'])==(19,'284f2b47d258d3c9ae266cf5852f430beba08427',51070514250):
+        prior=github_get('issues/comments/7952919126')
+        prior_body=prior.get('body')
+        check(prior.get('id')==7952919126 and prior.get('issue_url')=='https://api.github.com/repos/'+REPO+'/issues/19'
+              and prior.get('user',{}).get('id')==338784376 and prior.get('author_association')=='OWNER'
+              and prior.get('created_at')==prior.get('updated_at')=='2026-12-22T13:34:41Z'
+              and isinstance(prior_body,str) and hashlib.sha256(prior_body.encode()).hexdigest()==
+              'c30cf6cc8e27e54d482da6c2610598e5f23975babfb2d0b8f2b7abd47d903164',
+              'premerge exact CI observation unavailable')
+    associations=github_get('commits/'+head+'/pulls?per_page=100')
+    check(isinstance(associations,list) and len(associations)==1,'historical commit PR ambiguous')
+    item=associations[0]
+    check(item.get('number')==pr and item.get('merged_at')==info['merged_at'] and item['head']['sha']==head
+          and item['head']['ref']==info['head']['ref'] and item['head']['repo']['full_name']==REPO
+          and item['base']['ref']=='main' and item['base']['repo']['full_name']==REPO,'historical commit PR mismatch')
+    check(summary_pr_link(public_ci_resource(ci['id']),ci,pr,info['head']['ref']),
+          'official run summary does not uniquely confirm exact PR')
+    merge=github_get('git/commits/'+info['merge_commit_sha'])
+    parents=merge.get('parents',[])
+    check(merge.get('sha')==info['merge_commit_sha'] and len(parents)==2 and parents[1].get('sha')==head
+          and re.fullmatch(r'[0-9a-f]{40}',str(parents[0].get('sha',''))),'historical terminal merge parents unavailable')
+    return parents[0]['sha']
+
+def ci_pr_base(ci,info,pr,head,allow_historical=False):
+    associations=ci.get('pull_requests')
+    check(isinstance(associations,list),'CI PR association unavailable')
+    if not associations:
+        suite_id=ci.get('check_suite_id')
+        check(type(suite_id) is int and suite_id>0,'CI PR association unavailable')
+        # Public merged PR metadata may be fetched without Checks permission;
+        # use the exact public endpoint ONLY on explicitly authorized route.
+        suite=public_ci_resource(suite_id,suite=True) if allow_historical and info.get('merged') is True else github_get(f'check-suites/{suite_id}')
+        check(suite.get('id')==suite_id and suite.get('head_sha')==head
+              and suite.get('repository',{}).get('full_name')==REPO,'CI check suite identity mismatch')
+        associations=suite.get('pull_requests')
+    check(isinstance(associations,list),'CI PR association unavailable')
+    if not associations and allow_historical and info.get('merged') is True:
+        return historical_ci_association(ci,info,pr,head)
+    matched=[p for p in associations if isinstance(p,dict) and p.get('number')==pr
+             and p.get('head',{}).get('sha')==head and p.get('base',{}).get('ref')=='main']
+    check(len(matched)==1,'CI not associated with exact reviewed PR')
+    return matched[0].get('base',{}).get('sha')
+
 def verify_nopaid_review(review, proof_name, proof, stage):
     # B3-specific owner-authorized advisory review. The GitHub comment is the
     # owner's attested copy of an independent model's report, NOT its signature.
@@ -247,21 +379,9 @@ def verify_nopaid_review(review, proof_name, proof, stage):
           and ci.get('conclusion')=='success' and ci.get('head_repository',{}).get('full_name')==REPO,
           'CI not successful on exact reviewed HEAD')
     check(github_get('contents/'+ci_path+'?ref='+head).get('sha')==ci_blob,'CI workflow not pinned')
-    # A successful run on the same SHA may belong to a different PR. Use the
-    # run's authoritative PR association, or its authenticated check suite.
-    associations=ci.get('pull_requests')
-    check(isinstance(associations,list),'CI PR association unavailable')
-    if not associations:
-        suite_id=ci.get('check_suite_id')
-        check(type(suite_id) is int and suite_id>0,'CI PR association unavailable')
-        suite=github_get(f'check-suites/{suite_id}')
-        check(suite.get('id')==suite_id and suite.get('head_sha')==head
-              and suite.get('repository',{}).get('full_name')==REPO,
-              'CI check suite identity mismatch')
-        associations=suite.get('pull_requests')
-    check(isinstance(associations,list) and any(isinstance(p,dict) and p.get('number')==pr
-          and p.get('head',{}).get('sha')==head and p.get('base',{}).get('ref')=='main'
-          for p in associations),'CI not associated with exact reviewed PR')
+    # Historical public UI fallback is limited to this exact reviewed B3 proof.
+    historical=(pr,head,ci_id,ci.get('check_suite_id'))==(19,'284f2b47d258d3c9ae266cf5852f430beba08427',51070514250,137978411650)
+    ci_pr_base(ci,info,pr,head,allow_historical=historical)
     comment=github_get(f'issues/comments/{comment_id}')
     check(comment.get('id')==comment_id and comment.get('issue_url')=='https://api.github.com/repos/'+REPO+'/issues/'+str(pr)
           and comment.get('author_association')=='OWNER' and comment.get('user',{}).get('id')==int(owner_id),

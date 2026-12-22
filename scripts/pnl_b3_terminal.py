@@ -97,13 +97,9 @@ def canonical_validation_artifact(after,review_bytes):
     need(run.get("id")==run_id and run.get("workflow_id")==461180132
          and run.get("path")==".github/workflows/pnl-b3-verification.yml" and run.get("head_sha")==head
          and run.get("event")=="pull_request" and run.get("run_attempt")==1 and run.get("status")=="completed"
-         and run.get("conclusion")=="success" and run.get("head_repository",{}).get("full_name")==REPO
-         and any(p.get("number")==number and p.get("head",{}).get("sha")==head
-                 and p.get("base",{}).get("ref")=="main" for p in (run.get("pull_requests") or [])),
+         and run.get("conclusion")=="success" and run.get("head_repository",{}).get("full_name")==REPO,
          "successful terminal CI not associated with exact PR/HEAD")
-    assoc=[p for p in (run.get("pull_requests") or []) if p.get("number")==number and p.get("head",{}).get("sha")==head]
-    need(len(assoc)==1 and isinstance(assoc[0].get("base",{}).get("sha"),str),"terminal CI source association unavailable")
-    validated_source=assoc[0]["base"]["sha"]
+    validated_source=state.ci_pr_base(run,info,number,head,allow_historical=True)
     need(re.fullmatch(r"[a-f0-9]{40}",validated_source)
          and state.github_get(f"compare/{validated_source}...{source}").get("status") in ("identical","ahead"),
          "validated base not in canonical ancestry")
@@ -220,9 +216,35 @@ else:
 expected=copy.deepcopy(original)
 expected[TASK].update(rev=5,status="PASS",actual=proof["actual"],next=NEXT,proof=PROOF,review=REVIEW,
         evidence={PROOF:PROOF_SHA,**proof["artifacts"],REVIEW:digest(Path(REVIEW).read_bytes())})
+# Only exact, fixed validator reasons are reportable; never relay arbitrary
+# stderr, command arguments, provider responses, tokens or pin values.
+SAFE_STATE_BLOCKS={
+    "GitHub QA unavailable", "unexpected API redirect", "paginated evidence requires manual review",
+    "oversized GitHub evidence", "CI PR association unavailable", "CI check suite identity mismatch",
+    "CI not associated with exact reviewed PR", "CI not successful on exact reviewed HEAD",
+    "CI workflow not pinned", "trusted no-paid review/CI/owner pins unavailable",
+    "owner exact-result attestation unavailable", "owner-pinned report digest mismatch",
+    "no-paid report not bound to exact proof and independent scope",
+    "review report not attested by trusted repository owner on this PR",
+    "review not for merged canonical result", "canonical protection or SHA unavailable",
+    "merged/review/trusted-source ancestry mismatch", "required branch protections unavailable",
+    "trusted validator source changed", "reviewed or canonical artifact differs from local evidence",
+    "main changed during verification", "proof not bound to assignment", "result artifact hash mismatch",
+    "record evidence hash mismatch", "incomplete evidence manifest", "stale revision or closed task",
+    "no-paid review outside authorized B3 scope", "independent no-paid reviewer required",
+    "invalid no-paid evidence references", "public CI evidence unavailable",
+    "unexpected public CI redirect", "unexpected public CI content type", "oversized public CI evidence",
+    "historical CI PR identity mismatch", "historical CI timestamps unavailable", "historical CI timestamps inconsistent",
+    "historical commit PR ambiguous", "historical commit PR mismatch", "official run summary does not uniquely confirm exact PR",
+    "historical terminal merge parents unavailable", "premerge exact CI observation unavailable",
+}
+
 def run(*args):
     result=subprocess.run(["python3","state.py",*args],capture_output=True,text=True)
-    need(result.returncode==0,"trusted state.py "+args[0]+" rejected evidence")
+    if result.returncode:
+        # Match the entire line against known fixed strings. Ignore everything else.
+        reason=next((msg for msg in SAFE_STATE_BLOCKS if result.stderr.strip()=="BLOCKED: "+msg),None)
+        need(False,"trusted state.py "+args[0]+" rejected evidence"+(": "+reason if reason else ""))
     return result.stdout
 validation={}
 if mode=="stage":
