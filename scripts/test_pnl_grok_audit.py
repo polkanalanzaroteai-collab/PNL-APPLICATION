@@ -103,6 +103,59 @@ class AuditTests(unittest.TestCase):
                 a.plan(env)
             req.assert_not_called()
 
+    def test_immutable_slice_dry_run_and_digest(self):
+        main = "d"*40
+        raw = b"first\nreview me\nlast\n"
+        blob = hashlib.sha1(b"blob "+str(len(raw)).encode()+b"\0"+raw).hexdigest()
+        sid = "B3-SOLO-TRUST"
+        env = {**ENV,"MODE":"dry_run","TASK_ID":"PNL-APP-003","TARGET_SHA":a.SLICE_TARGET,
+               "SLICE_ID":sid,"PROOF_PATH":""}
+        pr = {"merged":True,"merge_commit_sha":a.SLICE_TARGET,
+              "head":{"sha":a.SLICE_HEAD,"repo":{"full_name":a.REPO}},
+              "base":{"ref":"main","repo":{"full_name":a.REPO}}}
+        ci = {"id":a.SLICE_CI,"workflow_id":461180132,"path":a.SLICE_CI_PATH,"head_sha":a.SLICE_HEAD,
+              "head_repository":{"full_name":a.REPO},"event":"pull_request",
+              "run_attempt":1,"status":"completed","conclusion":"success"}
+        meta = {"type":"file","encoding":"base64","sha":blob,"size":len(raw),
+                "content":a.base64.b64encode(raw).decode()}
+        def github(path):
+            if path=="/commits/main": return {"sha":main}
+            if path=="/pulls/3": return pr
+            if path.startswith("/compare/"): return {"status":"ahead"}
+            if path=="/actions/runs/"+str(a.SLICE_CI): return ci
+            if path.startswith("/contents/"): return meta
+            self.fail(path)
+        with patch.object(a,"SLICES",{sid:(("state.py",2,2,blob),)}), \
+             patch.object(a,"SLICE_CI_BLOB",blob), patch.object(a,"gh",side_effect=github), \
+             patch.object(a,"request") as req:
+            a.plan(env)
+            report=json.loads(a.REPORT.read_text())
+            self.assertEqual(report["mode"],"slice_dry_run")
+            self.assertEqual(report["ranges"]["slice:0"]["sha256"],hashlib.sha256(b"review me\n").hexdigest())
+            self.assertEqual(report["inference_calls"],0)
+            meta["content"]=a.base64.b64encode(b"x"*len(raw)).decode()
+            with self.assertRaises(a.Blocked): a.plan(env)
+            req.assert_not_called()
+
+    def test_slice_paid_gate_and_distinct_daily_slots(self):
+        first,second="B3-SOLO-TRUST","B3-SOLO-ARTIFACT"
+        flags={"CONFIRM_PAID":"true","PREPAID_ONLY_VERIFIED":"true","PAID_ENABLED":"true"}
+        with self.assertRaises(a.Blocked): a.paid_gate_slice(flags,first)
+        flags.update(B3_SLICE_PAID_ENABLED="true",PAID_ENABLED="false")
+        a.paid_gate_slice(flags,first)
+        with self.assertRaises(a.Blocked): a.paid_gate(flags)
+        args=(TASK,a.SLICE_TARGET,3,"2026-12-22")
+        generic,_=a.reservation_names(*args)
+        daily_a,dedup_a=a.reservation_names(*args,first)
+        daily_b,dedup_b=a.reservation_names(*args,second)
+        self.assertEqual(len({generic,daily_a,daily_b}),3)
+        self.assertNotEqual(dedup_a,dedup_b)
+        with patch.object(a,"ensure_unused") as unused, patch.object(a,"gh",return_value={"total_count":0}):
+            a.reserve_daily(*args,"")
+            self.assertIn(daily_a,[x.args[0] for x in unused.call_args_list])
+            self.assertIn(daily_b,[x.args[0] for x in unused.call_args_list])
+            with self.assertRaises(a.Blocked): a.reserve_daily(*args,second)
+
     def test_paid_default_closed(self):
         with patch.object(a, "request") as req:
             with self.assertRaises(a.Blocked):
