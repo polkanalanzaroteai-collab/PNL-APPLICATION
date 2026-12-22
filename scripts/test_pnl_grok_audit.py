@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import tempfile
@@ -7,8 +8,14 @@ import pnl_grok_audit as a
 
 SHA = "a" * 40
 TASK = "PNL-APP-003"
-ENV = {"TASK_ID": TASK, "TARGET_SHA": SHA, "PR_NUMBER": "3"}
-EVIDENCE = {"TASK_ID": TASK, "SHA": SHA, "PR": 3, "items": {"file:0": {"patch": "+test"}}, "omitted": []}
+PROOF_PATH = "logs/PNL-APP-003-proof.json"
+ENV = {"TASK_ID": TASK, "TARGET_SHA": SHA, "PR_NUMBER": "3", "PROOF_PATH": PROOF_PATH}
+BINDING = {"TASK_ID": TASK, "STEP_ID": "E0.1", "revision": 2, "source_commit": "b"*40,
+           "decision": "PASS", "proof_sha256": "c"*64}
+EVIDENCE = {"TASK_ID": TASK, "SHA": SHA, "PR": 3, "canonical_sha": SHA,
+            "proof_path": PROOF_PATH, "proof_binding": BINDING,
+            "required_evidence": ["proof:0", "artifacts:0"],
+            "items": {"file:0": {"patch": "+test"}, "proof:0": {}, "artifacts:0": {}}, "omitted": []}
 
 class AuditTests(unittest.TestCase):
     def setUp(self):
@@ -21,13 +28,34 @@ class AuditTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def response(self, **overrides):
-        report = {"TASK_ID": TASK, "SHA": SHA, "FINDINGS": [], "EVIDENCE": ["file:0"],
+        report = {"TASK_ID": TASK, "SHA": SHA, "FINDINGS": [], "EVIDENCE": ["file:0", "proof:0", "artifacts:0"],
                   "STATUS": "NO_ISSUE_FOUND", "NEXT": "Independent QA"}
         report.update(overrides)
         return {"status": "completed", "usage": {"cost_in_usd_ticks": 120000,
                 "input_tokens": 50, "output_tokens": 20},
                 "output": [{"type": "message", "content": [{"type": "output_text",
                            "text": json.dumps(report)}]}]}
+
+    def test_bind_proof_exact_sha_and_artifact(self):
+        main = "d"*40
+        source = "b"*40
+        artifact = b"reviewed result"
+        assignment = {TASK: {"rev": 2, "STEP_ID": "E0.1", "owner": "Work", "source_commit": source}}
+        proof = {"TASK_ID": TASK, "STEP_ID": "E0.1", "revision": 2, "author": "Work",
+                 "source_commit": source, "status": "PASS", "actual": "candidate result",
+                 "artifacts": {"QUALITY.md": hashlib.sha256(artifact).hexdigest()}}
+        raw = json.dumps(proof).encode()
+        files = {(main, "tasks.json"): json.dumps(assignment).encode(),
+                 (SHA, PROOF_PATH): raw, (SHA, "QUALITY.md"): artifact}
+        with patch.object(a, "proof_bytes", side_effect=lambda sha,path: files[(sha,path)]), \
+             patch.object(a, "gh", return_value={"status": "ahead"}):
+            binding, manifest, verified = a.bind_proof(TASK,SHA,main,{"STEP_ID":"E0.1"},PROOF_PATH)
+            self.assertEqual(binding["proof_sha256"], hashlib.sha256(raw).hexdigest())
+            self.assertEqual(binding["source_commit"], source)
+            self.assertEqual(verified["QUALITY.md"]["content"], artifact.decode())
+            files[(SHA,"QUALITY.md")] = b"changed"
+            with self.assertRaises(a.Blocked):
+                a.bind_proof(TASK,SHA,main,{"STEP_ID":"E0.1"},PROOF_PATH)
 
     def test_paid_default_closed(self):
         with patch.object(a, "request") as req:
@@ -118,11 +146,13 @@ class AuditTests(unittest.TestCase):
         a.Path("grok-reservation.json").write_text(json.dumps({"run_id": "42", "SHA": SHA}))
         pr = {"head": {"sha": SHA, "repo": {"full_name": a.REPO}},
               "base": {"ref": "main"}, "state": "open"}
-        with patch.object(a, "gh", return_value=pr), patch.object(a, "request", return_value=self.response()) as req:
+        with patch.object(a, "gh", side_effect=lambda path: {"sha": SHA} if path == "/commits/main" else pr), \
+             patch.object(a, "request", return_value=self.response()) as req:
             a.audit({**ENV, **flags})
             req.assert_called_once()
             self.assertEqual(req.call_args.args[0], "https://api.x.ai/v1/responses")
             self.assertEqual(json.loads(a.REPORT.read_text())["SHA"], SHA)
+            self.assertEqual(json.loads(a.REPORT.read_text())["proof_binding"], BINDING)
             with self.assertRaises(a.Blocked):
                 a.audit({**ENV, **flags, "GITHUB_RUN_ATTEMPT": "2"})
             req.assert_called_once()
