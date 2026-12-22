@@ -143,7 +143,11 @@ except (state.Invalid,KeyError,ValueError,TypeError,OSError) as exc: sys.exit('B
            'rules/branches/main':[{'type':'pull_request'},{'type':'non_fast_forward'},{'type':'deletion'}],
            'actions/runs/92':{'id':92,'workflow_id':461180132,'path':ci_path,'head_sha':'b'*40,
                               'event':'pull_request','status':'completed','conclusion':'success',
-                              'head_repository':{'full_name':repo}},
+                              'head_repository':{'full_name':repo},
+                              'pull_requests':[{'number':7,'head':{'sha':'b'*40},'base':{'ref':'main'}}],
+                              'check_suite_id':93},
+           'check-suites/93':{'id':93,'head_sha':'b'*40,'repository':{'full_name':repo},
+                              'pull_requests':[{'number':7,'head':{'sha':'b'*40},'base':{'ref':'main'}}]},
            'contents/'+ci_path+'?ref='+'b'*40:{'sha':'f'*40},
            'issues/comments/91':{'id':91,'issue_url':'https://api.github.com/repos/'+repo+'/issues/7',
                                  'author_association':'OWNER','user':{'id':338784376},'body':body}})
@@ -151,6 +155,11 @@ except (state.Invalid,KeyError,ValueError,TypeError,OSError) as exc: sys.exit('B
  blob=hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()
  for ref in ('c'*40,'e'*40):
   f['contents/state.py?ref='+ref]={'type':'file','sha':blob}
+ for path in ('proof.json','result.txt'):
+  raw=Path(path).read_bytes()
+  blob=hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()
+  for ref in ('b'*40,'d'*40,'e'*40):
+   f['contents/'+path+'?ref='+ref]={'type':'file','sha':blob}
  write_json('fixture.json',f)
  pins={'PNL_SOLO_NOPAID_TRUSTED_SHA':'c'*40,'PNL_SOLO_CI_WORKFLOW_BLOB':'f'*40,
        'PNL_SOLO_NOPAID_REPORT_SHA256':report_sha,'PNL_SOLO_NOPAID_OWNER_ID':'338784376',
@@ -166,6 +175,22 @@ except (state.Invalid,KeyError,ValueError,TypeError,OSError) as exc: sys.exit('B
   manipulate('actions/runs/92','head_sha','0'*40)
   run('write',k,'Work',1,'PASS','ok','proof.json','stop','review.json',fail=True)
   write_json('fixture.json',f)
+  manipulate('actions/runs/92','pull_requests',[{'number':8,'head':{'sha':'b'*40},'base':{'ref':'main'}}])
+  run('write',k,'Work',1,'PASS','ok','proof.json','stop','review.json',fail=True)
+  write_json('fixture.json',f)
+  manipulate('issues/comments/91','user',{'id':1})
+  run('write',k,'Work',1,'PASS','ok','proof.json','stop','review.json',fail=True)
+  write_json('fixture.json',f)
+  os.environ['PNL_SOLO_OWNER_ATTESTATION_SHA256']='0'*64
+  run('write',k,'Work',1,'PASS','ok','proof.json','stop','review.json',fail=True)
+  os.environ.update(pins)
+  # Actual GitHub run responses may have an empty pull_requests list; only a
+  # confirmed association from its own authenticated check suite can recover.
+  manipulate('actions/runs/92','pull_requests',[])
+  manipulate('check-suites/93','pull_requests',[])
+  run('write',k,'Work',1,'PASS','ok','proof.json','stop','review.json',fail=True)
+  write_json('fixture.json',f)
+  manipulate('actions/runs/92','pull_requests',[])
   before=Path('tasks.json').read_bytes()
   run('write',k,'Work',1,'PASS','ok','proof.json','stop','review.json')
   assert k not in run('watch')

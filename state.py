@@ -247,6 +247,21 @@ def verify_nopaid_review(review, proof_name, proof, stage):
           and ci.get('conclusion')=='success' and ci.get('head_repository',{}).get('full_name')==REPO,
           'CI not successful on exact reviewed HEAD')
     check(github_get('contents/'+ci_path+'?ref='+head).get('sha')==ci_blob,'CI workflow not pinned')
+    # A successful run on the same SHA may belong to a different PR. Use the
+    # run's authoritative PR association, or its authenticated check suite.
+    associations=ci.get('pull_requests')
+    check(isinstance(associations,list),'CI PR association unavailable')
+    if not associations:
+        suite_id=ci.get('check_suite_id')
+        check(type(suite_id) is int and suite_id>0,'CI PR association unavailable')
+        suite=github_get(f'check-suites/{suite_id}')
+        check(suite.get('id')==suite_id and suite.get('head_sha')==head
+              and suite.get('repository',{}).get('full_name')==REPO,
+              'CI check suite identity mismatch')
+        associations=suite.get('pull_requests')
+    check(isinstance(associations,list) and any(isinstance(p,dict) and p.get('number')==pr
+          and p.get('head',{}).get('sha')==head and p.get('base',{}).get('ref')=='main'
+          for p in associations),'CI not associated with exact reviewed PR')
     comment=github_get(f'issues/comments/{comment_id}')
     check(comment.get('id')==comment_id and comment.get('issue_url')=='https://api.github.com/repos/'+REPO+'/issues/'+str(pr)
           and comment.get('author_association')=='OWNER' and comment.get('user',{}).get('id')==int(owner_id),
