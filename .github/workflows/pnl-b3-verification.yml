@@ -30,6 +30,7 @@ jobs:
               out.write("terminal="+str(terminal).lower()+"\n")
           PY
       - name: Verify isolated deterministic regressions
+        if: steps.route.outputs.terminal == 'false'
         run: python3 test_state.py
       - name: Read candidate checkpoint without writing
         if: steps.route.outputs.terminal == 'false'
