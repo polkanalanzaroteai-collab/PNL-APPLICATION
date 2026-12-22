@@ -1,18 +1,33 @@
-# Punkt wznowienia · 22.12.2026 · rewizja dokumentu 10
-TASK_ID: PNL-E2-CONTRACT-001
-STEP_ID: E2
-PHASE: E2
-STATUS: PASS
-BASE_SHA: 526c1125089d76a30438f084445df876e95bf633
-EXPECTED: kontrakt współpracy i danych PL/EN oraz granice adapterów; istniejące dowody T01–T10/Q11.
-ACTUAL: niezależny Security Audit przyjął funkcjonalny kontrakt E2 i zakresowy Q11 na rzeczywistych wcześniejszych dowodach T01–T10, zgodnie z bramką ROADMAP. Pierwszy kandydat 4b1d0b7d5bf19a6c7b154eb1cc9a248e0f90763d odrzucono wyłącznie z powodu zdublowanych pól dokumentów; bieżący kandydat usuwa ten problem, wymaga odbioru dokładnego SHA przed zapisem. Nie potwierdzono sesji zewnętrznych modeli ani konfliktu zapisu Airtable. E0/B3 i E1/Q10 PASS bez zmian. Właściciel potwierdził lipcowy PDF wariant (2), metadata 06.07.2026 15:33 UTC; SHA-256 oczekuje materializacji. Bez odczytu treści, kodu, testów, zapisów Airtable i dodatkowych kosztów.
-EVIDENCE: [E2 kontrakt i ledger](./E2_CONTRACT.md), [E0 canonical readback](https://github.com/polkanalanzaroteai-collab/PNL-APPLICATION/actions/runs/51092729429), [E1 checkpoint PR23](https://github.com/polkanalanzaroteai-collab/PNL-APPLICATION/pull/23).
-NEXT: E3: PNL-E3-SAMPLE-001 — najpierw prywatnie materializować potwierdzony lipcowy PDF wariant (2), obliczyć rzeczywisty SHA-256, sprawdzić tylko potrzebny dostęp, prawa i narzędzia; następnie dokładnie trzy atrakcje po przypiętych stronach/ID i QA. Brak krytycznego dowodu blokuje zależny krok. Bez zapisu Airtable ani budowy.
-
-MODULE: E2 / CONTRACT
-COMPLETED: E0/B3, E1/Q10 i E2 kontrakt/Q11 funkcjonalny zakresowy PASS niezależnie oceniony; dokładny finalny SHA dokumentów oczekuje odrębnego odbioru.
-BLOCKERS: B4 odczyt treści Notebook early-access (opcjonalny); E3 hash źródła, prawa i rzeczywisty dostęp/narzędzia do potwierdzenia; budowa dopiero po E3.
+# Punkt wznowienia · 22.12.2026 · rewizja dokumentu 11
+TASK_ID: PNL-E3-SAMPLE-001
+STEP_ID: E3
+PHASE: E3
+STATUS: REVIEW
+BASE_SHA: 8f1bf3cacc830cbb6161d0445b718927186cab8a
+EXPECTED: trzy atrakcje z potwierdzonego źródła, mapowanie do istniejących ID, kompletna próbka MAPS/GEO/CONTENT/AUDIO i niezależny QA przed DATA.
+ACTUAL: zweryfikowano prywatnie źródło potwierdzone przez właściciela (lipcowy wariant (2), metadata 06.07.2026 15:33 UTC, 117852107 bajtów, 217 stron). Rzeczywisty SHA-256 źródła 63989c37f1672d5e941297ec3151a1421e0154803734d1b21bc5578264e7698d; niezależny scoped PASS źródła. Trzy próbki i celowany odczyt Airtable: dwa jednoznaczne dopasowania w zakresie odczytanych rekordów, jeden przypadek niejednoznaczny z duplikatem powiązanym z trasą; niezależna weryfikacja zakresu zakończona, nie rozstrzygnięcie duplikatu. MAPS: częściowo potwierdzono aktualne fakty ze źródeł oficjalnych i jeden cel linku POI muzeum; brak pełnego niezależnie zweryfikowanego wejścia, parkingu/dojazdu, geometrii trasy, punktu trigger, praw i plików audio. Prywatny staging zapisany po korekcie recenzenta; to nie bramka E3 PASS. Bez zapisu Airtable, budowy, nowych płatnych integracji i dodatkowych testów. Nie potwierdzono sesji zewnętrznego modelu.
+EVIDENCE: [E2/Q11 PR24](https://github.com/polkanalanzaroteai-collab/PNL-APPLICATION/pull/24), [niezależny odbiór E2](https://github.com/polkanalanzaroteai-collab/PNL-APPLICATION/pull/24#issuecomment-7956762071); niezależnie odebrany prywatny manifest źródła i staging 8546 bajtów, SHA-256 0f728671250fb50906ba7f4181d381bb6343900ef4f5392433dd8fca48878b4b, zapis i odczyt metadata potwierdzone przez koordynatora. Bez identyfikatorów prywatnych plików, stron/treści e-booka, linków prywatnych ani rekordów w publicznym GitHub. Zakres weryfikacji częściowy, nie PASS E3.
+NEXT: PNL-E3-SAMPLE-001 — następna ograniczona porcja: niezależnie potwierdzić dokładne wejścia, parking/dojazd i przebieg pieszy tylko dla tych trzech próbek; równolegle ustalić bezpieczną politykę pojedynczego duplikatu powiązanego z trasą (bez usuwania/edycji/importu Airtable), nie wybierać ID na podstawie samej nazwy. Następnie CONTENT/AUDIO PL/EN z prawami, rzeczywistymi plikami, wersjami i QA; brak dowodu blokuje zależny krok. Nie powtarzać materializacji, hashowania, odczytów i sprawdzeń już zweryfikowanych bez stwierdzonej zmiany. Bez budowy.
+MODULE: E3 / MAPS + DATA
+COMPLETED: E0/B3, E1/Q10, E2 kontrakt/Q11 PASS; E3 źródło scoped PASS, mapowanie i MAPS częściowo odebrane, prywatny staging zapisany. Brak E3 PASS.
+BLOCKERS: E3 niejednoznaczny rekord/duplikat, pełny geospatialny dowód, GEO i treść/audio/prawa; B4 odczyt treści Notebook opcjonalny i historycznie ograniczony early-access.
 REQUIRED_CONTEXT: według aktualnego NEXT_TASK.md i CONTEXT_INDEX.md.
+
+## Historyczny checkpoint E2 (przed zadaniem E3)
+> TASK_ID: PNL-E2-CONTRACT-001
+> STEP_ID: E2
+> PHASE: E2
+> STATUS: PASS
+> BASE_SHA: 526c1125089d76a30438f084445df876e95bf633
+> EXPECTED: kontrakt współpracy i danych PL/EN oraz granice adapterów; istniejące dowody T01–T10/Q11.
+> ACTUAL: niezależny Security Audit przyjął funkcjonalny kontrakt E2 i zakresowy Q11 na rzeczywistych wcześniejszych dowodach T01–T10, zgodnie z bramką ROADMAP. Pierwszy kandydat 4b1d0b7d5bf19a6c7b154eb1cc9a248e0f90763d odrzucono wyłącznie z powodu zdublowanych pól dokumentów; finalny kandydat 5cb4b025c został niezależnie zaakceptowany i scalony przez PR24. Nie potwierdzono sesji zewnętrznych modeli ani konfliktu zapisu Airtable. E0/B3 i E1/Q10 PASS bez zmian. Właściciel potwierdził lipcowy PDF wariant (2), metadata 06.07.2026 15:33 UTC; SHA-256 oczekiwał wówczas materializacji, potwierdzony aktualnie powyżej. Bez odczytu treści, kodu, testów, zapisów Airtable i dodatkowych kosztów.
+> EVIDENCE: [E2 kontrakt i ledger](./E2_CONTRACT.md), [E0 canonical readback](https://github.com/polkanalanzaroteai-collab/PNL-APPLICATION/actions/runs/51092729429), [E1 checkpoint PR23](https://github.com/polkanalanzaroteai-collab/PNL-APPLICATION/pull/23).
+> NEXT: E3: PNL-E3-SAMPLE-001 — najpierw prywatnie materializować potwierdzony lipcowy PDF wariant (2), obliczyć rzeczywisty SHA-256, sprawdzić tylko potrzebny dostęp, prawa i narzędzia; następnie dokładnie trzy atrakcje po przypiętych stronach/ID i QA. Brak krytycznego dowodu blokuje zależny krok. Bez zapisu Airtable ani budowy.
+
+> MODULE: E2 / CONTRACT
+> COMPLETED: E0/B3, E1/Q10 i E2 kontrakt/Q11 funkcjonalny zakresowy PASS niezależnie oceniony; dokładny finalny SHA dokumentów odebrany i scalony w PR24.
+> BLOCKERS: B4 odczyt treści Notebook early-access (opcjonalny); E3 hash źródła był wówczas do potwierdzenia; obecny stan powyżej; budowa dopiero po E3.
+> REQUIRED_CONTEXT: według aktualnego NEXT_TASK.md i CONTEXT_INDEX.md.
 
 ## Historyczny checkpoint E0/E1 (przed zadaniem E2)
 > TASK_ID: PNL-APP-003
