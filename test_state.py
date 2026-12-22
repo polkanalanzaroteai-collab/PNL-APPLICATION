@@ -9,6 +9,27 @@ def run(*a,fail=False):
  r=sp.run([sys.executable,'test_driver.py',*map(str,a)],capture_output=True,text=True)
  assert (r.returncode==0)!=fail,(a,r.stderr,r.stdout)
  return r.stdout
+# Minimal server-rendered GitHub run-summary markup observed on PR19.
+from state import summary_pr_link
+run_fixture={'id':51070514250,'run_started_at':'2026-12-22T13:33:03Z'}
+ref_fixture='proof/e0-b3-final-proof-001'
+summary_fixture="""<div role="region" aria-label="Workflow run summary" data-url="/polkanalanzaroteai-collab/PNL-APPLICATION/actions/runs/51070514250/summary_partial">
+<div class="p-md-1 d-flex flex-wrap"><div class="col tmp-mr-6">
+<span class="mb-1 d-block text-small color-fg-muted">Triggered via pull request
+<relative-time tense="past" datetime="2026-12-22T13:33:03Z">December 22, 2026 13:33</relative-time></span>
+<div class="d-flex flex-wrap col-triggered-content flex-items-center color-fg-muted">
+<a href="/polkanalanzaroteai-collab">owner</a>
+<div class="d-flex flex-items-baseline color-fg-default mr-1"><span class="mr-1">opened</span>
+<a class="Link--primary" data-hovercard-type="pull_request" data-hovercard-url="/polkanalanzaroteai-collab/PNL-APPLICATION/pull/19/hovercard" href="/polkanalanzaroteai-collab/PNL-APPLICATION/pull/19">#19</a></div>
+<a title="proof/e0-b3-final-proof-001" href="/polkanalanzaroteai-collab/PNL-APPLICATION/tree/refs/heads/proof/e0-b3-final-proof-001">proof/e0-b3-final-proof-001</a>
+</div></div></div></div>"""
+assert summary_pr_link(summary_fixture,run_fixture,19,ref_fixture)
+assert not summary_pr_link(summary_fixture,run_fixture,18,ref_fixture)
+assert not summary_pr_link(summary_fixture.replace("Triggered via pull request","Triggered via push"),run_fixture,19,ref_fixture)
+assert not summary_pr_link(summary_fixture.replace('aria-label="Workflow run summary"','aria-label="unrelated"'),run_fixture,19,ref_fixture)
+assert not summary_pr_link(summary_fixture.replace("#19","#18"),run_fixture,19,ref_fixture)
+assert not summary_pr_link(summary_fixture+summary_fixture,run_fixture,19,ref_fixture)
+
 with tempfile.TemporaryDirectory() as d:
  root=Path(d)/'repo'; root.mkdir(); os.chdir(root)
  for f in ['state.py','tasks.json','DATA.md','MAPS.md','INTEGRATION_STATUS.md','BLOCKERS.md','AGENTS.md','PROJECT_STATE.md','NEXT_TASK.md','CONTEXT_INDEX.md','SESSION_CHECKPOINT.md','MEMORY.md','ROADMAP.md','QUALITY.md','SUPERVISOR.md']:
