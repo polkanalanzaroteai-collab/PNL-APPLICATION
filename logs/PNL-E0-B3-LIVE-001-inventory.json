@@ -1,0 +1,64 @@
+{
+  "assignment": {
+    "TASK_ID": "PNL-E0-B3-LIVE-001",
+    "STEP_ID": "E0.1/B3",
+    "source_sha": "50e28d0e68a0645bff1bb71486d148665dabcf90",
+    "run_id": "51062509670",
+    "executor": "GitHub Actions deterministic runner",
+    "expected": "Inventory actual canonical state, preserve B3 block, record isolated write and readback",
+    "forbidden": "Paid inference, remote writes, terminal acceptance"
+  },
+  "canonical": {
+    "TASK_ID": "PNL-APP-003",
+    "STEP_ID": "E0.1",
+    "PHASE": "E0",
+    "STATUS": "BLOCKED",
+    "NEXT": "Kontynuować bez płatnych zapytań: PNL-E0-B3-LIVE-001, jeden rzeczywisty śledzony przydział w izolowanej gałęzi, dowód wyniku związany z TASK_ID i SHA oraz niezależny odbiór; nie zamykać B3 bez dowodów przejścia stanu."
+  },
+  "assigned_revision": 3,
+  "assignment_source": "ae8c20e6122f48708f1cf72c18f3af0753f26805",
+  "B3": "BLOCKED",
+  "evidence_hashes": {
+    "BLOCKERS.md": "fbdaf1fc6ab19adfad1aff2889c90a58974f601de926ac7b07e948730412d52a",
+    "INTEGRATION_STATUS.md": "051d70385ae2882ed2e2264040e63cdb99652abe16a16f1502d961d90f40f3e0",
+    "logs/PNL-APP-003-B4-PASS-2026-12-18.md": "460ed68bc4a3bba18fc2f718bc0ed14adcb6c6e19f822b0744908bcf3954b216"
+  },
+  "canonical_documents": {
+    "PROJECT_STATE.md": "b13fc8ff94dd54900aa5fdaf3f6f369403b60a94912463aa6930ac3e9d6e1a67",
+    "NEXT_TASK.md": "48319035a21235755ec7a3c64facf8176147e48ce0833f4ec7efcfda1787050b",
+    "SESSION_CHECKPOINT.md": "20e84d39564b1c13e43b628c18fbe78391e12651c28786566ecc951ccc9afc92",
+    "BLOCKERS.md": "fbdaf1fc6ab19adfad1aff2889c90a58974f601de926ac7b07e948730412d52a",
+    "INTEGRATION_STATUS.md": "051d70385ae2882ed2e2264040e63cdb99652abe16a16f1502d961d90f40f3e0",
+    "tasks.json": "ab84266dd03d99ec5d559124a65bf08b3b2717ad958011421bab25a3dd4d9942",
+    "state.py": "5e2fad3e062558cf451a271b298e88324873adcb0953d8b51d3b6545b6756a60"
+  },
+  "workflow_inventory": {
+    ".github/workflows/pnl-b3-verification.yml": {
+      "sha256": "abc3360cc14d2ca482fbbda4cbf94c9a4137632b80b1803a6a92afd35b650322",
+      "dispatch": false,
+      "model_API": false
+    },
+    ".github/workflows/pnl-e0-isolated-inventory.yml": {
+      "sha256": "3479255577b12270830b9219e233dc608d0405223664170758fac875fd06ad2b",
+      "dispatch": true,
+      "model_API": true
+    },
+    ".github/workflows/pnl-gemini-coordinator.yml": {
+      "sha256": "bfcad998a356feea3b293a7f2ea03a32a75ff69872dfe21659d6f3081e911e69",
+      "dispatch": true,
+      "model_API": true
+    },
+    ".github/workflows/pnl-gemini-smoke.yml": {
+      "sha256": "aee876caf995aaaef7183ad66f2de28aebe0eb4d3b17675da62ebc66175aaf2d",
+      "dispatch": false,
+      "model_API": true
+    },
+    ".github/workflows/pnl-grok-auditor.yml": {
+      "sha256": "abdf627d19c83ef257c6be7df4ac87576138b79cc7b5a8c3f99b89858bd73809",
+      "dispatch": true,
+      "model_API": true
+    }
+  },
+  "blockers": "# Blokady · E0.1 · 17.12.2026\n- B1 zamknięta dla Work i QA. Niezależny odczyt 4 plików oraz zapis i ponowny odczyt z main udokumentowane w historii i [audycie](./logs/PNL-APP-003-REVERSE-PROOF-2fc9326.md).\n- B2 zamknięta. Osiem dokumentów z 906899b i sześć z 2fc9326. MEMORY.md i ROADMAP.md to uzupełnienia.\n- B3 BLOCKED dla budowy. Naprawić kontrolę dowodów, router, izolację blokad i nadzór. Ponownie ocenić wznowienie oraz T01–T10 z niezależnym QA, w tym konkurencyjne zapisy w izolowanej gałęzi.\n- B4 PASS w potwierdzonym zakresie: discovery pięciu narzędzi, get_notebook, list_sources i odczyty po wymuszonym odnowieniu OAuth (expires_in 3599). Dowód: [raport B4](./logs/PNL-APP-003-B4-PASS-2026-12-18.md). Odczyt treści read_source_content pozostaje BLOCKED przez early-access. Google OAuth Testing wymaga ponownej autoryzacji po 7 dniach od ostatniej zgody; dokładnego czasu wygaśnięcia nie potwierdzono. Brak niezależnego audytu QA; PASS dotyczy testów technicznych, nie pełnej funkcjonalności Notebook ani odbioru E0.\n",
+  "actual": "Read actual canonical state, blockers and workflow inventory at pinned SHA"
+}
