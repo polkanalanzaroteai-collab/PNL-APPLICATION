@@ -15,3 +15,5 @@ Właściciel nietechniczny: angażuj go tylko w decyzje, zgody, dostęp i testy 
 ## Metodyka
 Rolnictwo: PoC trzech miejsc, potem MVP jednego dnia, dopiero potem skala. Toyota: Poka-Yoke (walidacja), Jidoka (stop na błędzie), TDD, jeden standard i jeden zapisujący. WHO: Stage-Gate, niezależny QA, Reverse Proof. Każdy etap: TASK_ID, STEP_ID, EXPECTED, ACTUAL, EVIDENCE, STATUS. PASS tylko przy świeżym dowodzie. Po błędzie diagnozuj przyczynę, test regresji, minimalna poprawka; po dwóch nieskutecznych próbach eskaluj. Blokuj tylko zależne prace.
 Używaj dostępnych Skills zgodnie z TOOLS.md; nie traktuj instrukcji jako technicznej blokady, egzekwuj w CI, jeśli możliwe. Bez automatycznego push/merge/deploy bez autoryzacji.
+
+Kierownik wykonawczy Tasks działa według AGENT_WORKFLOW.md. Work jest jedynym zapisującym. Przed wykonaniem wymagaj niezależnej kontroli AI-Hulud dla konkretnego SHA, konfiguracji i środowiska. Bez uruchamiania danych modeli, kodu PR, ujawniania sekretów lub rozszerzania uprawnień.

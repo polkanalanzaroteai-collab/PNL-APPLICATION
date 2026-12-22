@@ -35,3 +35,6 @@ Zakres raportu:
 ACTUAL: brak wykonania; E9 nieodebrany w momencie definiowania planu.
 EVIDENCE: raport z danymi i źródłami, wyniki ewentualnego osobno zatwierdzonego PoC, kosztorys i jawna decyzja właściciela zapisana w GitHub.
 Bramka decyzji: GO (zatwierdzenie zakresu i budżetu; dopiero następnie zaplanować wdrożenie i testy natywne), DEFERRED (odroczenie z warunkiem i terminem ponownej oceny), NO-GO (pozostać przy PWA). Brak decyzji = BLOCKED dla adaptacji. Po GO nadal wymagane osobne zatwierdzenie wydania sklepowego. Nie zastępuj E9 ani nie uznawaj decyzji za wdrożenie.
+
+## Obsługa etapów przez Tasks
+E0 wymaga odrębnego dowodu pełnego cyklu, niezależnej kontroli środowiska oraz odbioru B3. E1–E9 dziel na paczki w ramach otwartego etapu po spełnieniu wcześniejszych bramek. E10 pozostaje decyzją właściciela po E9. [Podział pracy](AGENT_WORKFLOW.md).
