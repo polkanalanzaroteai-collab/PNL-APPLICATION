@@ -1,0 +1,118 @@
+name: PNL E0 isolated operational inventory
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: "Exact audited current main SHA"
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: pnl-e0-live-001
+  cancel-in-progress: false
+jobs:
+  inventory:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      PINNED_SOURCE: ${{ inputs.source_sha }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Execute actual inventory and isolated checkpoint write
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, re, subprocess
+          from pathlib import Path
+
+          task="PNL-E0-B3-LIVE-001"
+          sha=os.environ["PINNED_SOURCE"]
+          assert re.fullmatch(r"[a-f0-9]{40}",sha)
+          assert sha==os.environ["GITHUB_SHA"]==subprocess.check_output(
+              ["git","rev-parse","HEAD"],text=True).strip()
+          assert os.environ["GITHUB_RUN_ATTEMPT"]=="1"
+          run_id=os.environ["GITHUB_RUN_ID"]
+          assert run_id.isdigit()
+          out=Path("isolated-result")
+          out.mkdir()
+          def save(path,obj):
+              path.write_text(json.dumps(obj,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+          def digest(path):
+              return hashlib.sha256(path.read_bytes()).hexdigest()
+          def fields(path):
+              raw=path.read_text(encoding="utf-8")
+              result={}
+              for key in ("TASK_ID","STEP_ID","PHASE","STATUS","NEXT"):
+                  matches=re.findall(r"^"+key+r": (.+)$",raw,re.M)
+                  assert len(matches)==1
+                  result[key]=matches[0]
+              return result
+          docs=[Path(x) for x in ("PROJECT_STATE.md","NEXT_TASK.md","SESSION_CHECKPOINT.md",
+                                  "BLOCKERS.md","INTEGRATION_STATUS.md","tasks.json","state.py")]
+          state=fields(docs[0])
+          assert state==fields(docs[1])==fields(docs[2])
+          before=Path("tasks.json").read_bytes()
+          assigned=json.loads(before)["PNL-APP-003"]
+          assert state["TASK_ID"]=="PNL-APP-003" and state["STATUS"]==assigned["status"]=="BLOCKED"
+          assignment={"TASK_ID":task,"STEP_ID":"E0.1/B3","source_sha":sha,"run_id":run_id,
+                      "executor":"GitHub Actions deterministic runner",
+                      "expected":"Inventory actual canonical state, preserve B3 block, record isolated write and readback",
+                      "forbidden":"Paid inference, remote writes, terminal acceptance"}
+          save(out/"assignment.json",assignment)
+          (out/"before-tasks.json").write_bytes(before)
+          workflows={}
+          for path in sorted(Path(".github/workflows").glob("*.yml")):
+              raw=path.read_text(encoding="utf-8")
+              workflows[str(path)]={"sha256":digest(path),
+                  "dispatch":bool(re.search(r"^  workflow_dispatch:",raw,re.M)),
+                  "model_API":("generativelanguage.googleapis.com/" in raw or "pnl_grok_audit.py audit" in raw)}
+          inventory={"assignment":assignment,"canonical":state,
+                     "assigned_revision":assigned["rev"],"assignment_source":assigned["source_commit"],
+                     "B3":assigned["status"],"evidence_hashes":assigned["evidence"],
+                     "canonical_documents":{str(p):digest(p) for p in docs},
+                     "workflow_inventory":workflows,
+                     "blockers":Path("BLOCKERS.md").read_text(encoding="utf-8"),
+                     "actual":"Read actual canonical state, blockers and workflow inventory at pinned SHA"}
+          result=Path("logs")/(task+"-inventory.json")
+          assert not result.exists()
+          save(result,inventory)
+          actual="Real E0 operational inventory recorded in isolated run "+run_id+"; canonical B3 remains BLOCKED."
+          proof=Path("logs")/(task+"-proof.json")
+          assert not proof.exists()
+          save(proof,{"TASK_ID":"PNL-APP-003","STEP_ID":assigned["STEP_ID"],"revision":assigned["rev"],
+                      "status":"BLOCKED","actual":actual,"source_commit":assigned["source_commit"],
+                      "author":"Work","artifacts":{str(result):digest(result)}})
+          # Work is the existing local protocol writer label, NOT a launched Work model.
+          def run(*args):
+              return subprocess.check_output(["python3","state.py",*args],text=True)
+          (out/"watch-before.txt").write_text(run("watch"))
+          run("write","PNL-APP-003","Work",str(assigned["rev"]),"BLOCKED",actual,str(proof),state["NEXT"])
+          after=Path("tasks.json").read_bytes()
+          recorded=json.loads(after)["PNL-APP-003"]
+          assert recorded["rev"]==assigned["rev"]+1 and recorded["status"]=="BLOCKED"
+          assert recorded["proof"]==str(proof) and recorded["evidence"][str(result)]==digest(result)
+          (out/"after-tasks.json").write_bytes(after)
+          watch=run("watch")
+          assert ("PNL-APP-003 "+str(recorded["rev"])+" BLOCKER BLOCKED ") in watch
+          (out/"watch-after.txt").write_text(watch)
+          (out/"inventory.json").write_bytes(result.read_bytes())
+          (out/"proof.json").write_bytes(proof.read_bytes())
+          save(out/"result.json",{"TASK_ID":task,"STEP_ID":"E0.1/B3","source_sha":sha,"run_id":run_id,
+              "result":"Inventory generated and blocked state written/read in isolated runner only",
+              "status":"REVIEW","canonical_status":"BLOCKED","remote_write":False,
+              "evidence":{str(p.name):digest(p) for p in sorted(out.iterdir())}})
+          print("PNL_E0_LIVE "+json.dumps({"TASK_ID":task,"source_sha":sha,"run_id":run_id,
+                                           "status":"REVIEW","canonical_status":"BLOCKED"}))
+          PY
+      - name: Preserve isolated result and proof
+        uses: actions/upload-artifact@65462800fd760344b1a7b4382951275a0abb4808
+        with:
+          name: pnl-e0-b3-live-001-${{ github.run_id }}-${{ github.run_attempt }}
+          path: isolated-result/
+          retention-days: 30
+          if-no-files-found: error
