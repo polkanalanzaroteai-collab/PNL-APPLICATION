@@ -1,0 +1,131 @@
+import json
+import os
+import tempfile
+import unittest
+from unittest.mock import patch
+import pnl_grok_audit as a
+
+SHA = "a" * 40
+TASK = "PNL-APP-003"
+ENV = {"TASK_ID": TASK, "TARGET_SHA": SHA, "PR_NUMBER": "3"}
+EVIDENCE = {"TASK_ID": TASK, "SHA": SHA, "PR": 3, "items": {"file:0": {"patch": "+test"}}, "omitted": []}
+
+class AuditTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.old = os.getcwd()
+        os.chdir(self.tmp.name)
+
+    def tearDown(self):
+        os.chdir(self.old)
+        self.tmp.cleanup()
+
+    def response(self, **overrides):
+        report = {"TASK_ID": TASK, "SHA": SHA, "FINDINGS": [], "EVIDENCE": ["file:0"],
+                  "STATUS": "NO_ISSUE_FOUND", "NEXT": "Independent QA"}
+        report.update(overrides)
+        return {"status": "completed", "usage": {"cost_in_usd_ticks": 120000,
+                "input_tokens": 50, "output_tokens": 20},
+                "output": [{"type": "message", "content": [{"type": "output_text",
+                           "text": json.dumps(report)}]}]}
+
+    def test_paid_default_closed(self):
+        with patch.object(a, "request") as req:
+            with self.assertRaises(a.Blocked):
+                a.audit(ENV)
+            req.assert_not_called()
+
+    def test_requires_all_three_flags(self):
+        flags = {"CONFIRM_PAID": "true", "PAID_ENABLED": "true", "PREPAID_ONLY_VERIFIED": "true"}
+        a.paid_gate(flags)
+        for k in flags:
+            with self.assertRaises(a.Blocked):
+                a.paid_gate({**flags, k: "false"})
+
+    def test_auth_metadata_only(self):
+        with patch.dict(os.environ, {"XAI_API_KEY": "fake-secret"}), \
+             patch.object(a, "request", return_value={"data": [{"id": a.MODEL}]}) as req:
+            a.auth()
+            req.assert_called_once_with("https://api.x.ai/v1/models", "fake-secret")
+            self.assertEqual(json.loads(a.REPORT.read_text())["inference_calls"], 0)
+            self.assertNotIn("fake-secret", a.REPORT.read_text())
+
+    def test_auth_wrong_model(self):
+        with patch.dict(os.environ, {"XAI_API_KEY": "fake"}), \
+             patch.object(a, "request", return_value={"data": []}):
+            with self.assertRaises(a.Blocked):
+                a.auth()
+
+    def test_identity(self):
+        self.assertEqual(a.identity(ENV), (TASK, SHA, 3))
+        for k, v in [("TARGET_SHA", "main"), ("PR_NUMBER", "3;curl"), ("TASK_ID", "bad")]:
+            with self.assertRaises(a.Blocked):
+                a.identity({**ENV, k: v})
+
+    def test_moving_pr(self):
+        pr = {"head": {"sha": "b"*40, "repo": {"full_name": a.REPO}},
+              "base": {"ref": "main"}, "state": "open"}
+        with self.assertRaises(a.Blocked):
+            a.check_pr(pr, SHA)
+
+    def test_dedup(self):
+        names = a.reservation_names(TASK, SHA, 3, "2026-12-20")
+        self.assertEqual(names[0], a.reservation_names(TASK, "b"*40, 4, "2026-12-20")[0])
+        self.assertEqual(names[1], a.reservation_names(TASK, SHA, 3, "2026-12-21")[1])
+        with patch.object(a, "gh", return_value={"total_count": 1}):
+            with self.assertRaises(a.Blocked):
+                a.ensure_unused(names[1])
+
+    def test_payload(self):
+        p = a.payload_for(EVIDENCE)
+        self.assertEqual(p["max_output_tokens"], 1200)
+        self.assertEqual(p["tools"], [])
+        self.assertFalse(p["store"])
+        self.assertEqual(p["reasoning"]["effort"], "low")
+        self.assertLess(a.size(EVIDENCE), a.MAX_BODY)
+
+    def test_response_valid(self):
+        result, usage = a.parse_response(self.response(), EVIDENCE)
+        self.assertEqual(result["STATUS"], "NO_ISSUE_FOUND")
+        self.assertEqual(usage["cost_usd"], 0.000012)
+
+    def test_response_identity_evidence_and_pass_rejected(self):
+        for overrides in [{"SHA": "b"*40}, {"EVIDENCE": ["invented"]}, {"STATUS": "PASS"}]:
+            with self.assertRaises(a.Blocked):
+                a.parse_response(self.response(**overrides), EVIDENCE)
+
+    def test_partial_scope_blocks_clear_report(self):
+        result, _ = a.parse_response(self.response(), {**EVIDENCE, "omitted": ["file:1"]})
+        self.assertEqual(result["STATUS"], "BLOCKED")
+
+    def test_over_budget_preserves_cost(self):
+        response = self.response()
+        response["usage"]["cost_in_usd_ticks"] = a.COST_ALERT_TICKS + 1
+        with self.assertRaises(a.Blocked):
+            a.parse_response(response, EVIDENCE)
+        self.assertGreater(json.loads(a.REPORT.read_text())["cost_usd"], 0.03)
+
+    def test_dry_run_never_calls_model(self):
+        with patch.object(a, "collect", return_value=EVIDENCE), patch.object(a, "request") as req:
+            a.plan({**ENV, "MODE": "dry_run"})
+            req.assert_not_called()
+            self.assertEqual(json.loads(a.REPORT.read_text())["STATUS"], "EVIDENCE_COLLECTED")
+
+    def test_full_mock_request_response(self):
+        flags = {"CONFIRM_PAID": "true", "PAID_ENABLED": "true", "PREPAID_ONLY_VERIFIED": "true",
+                 "XAI_API_KEY": "fake", "GITHUB_RUN_ID": "42", "GITHUB_RUN_ATTEMPT": "1"}
+        a.PLAN.write_text(json.dumps(EVIDENCE))
+        a.Path("grok-reservation.json").write_text(json.dumps({"run_id": "42", "SHA": SHA}))
+        pr = {"head": {"sha": SHA, "repo": {"full_name": a.REPO}},
+              "base": {"ref": "main"}, "state": "open"}
+        with patch.object(a, "gh", return_value=pr), patch.object(a, "request", return_value=self.response()) as req:
+            a.audit({**ENV, **flags})
+            req.assert_called_once()
+            self.assertEqual(req.call_args.args[0], "https://api.x.ai/v1/responses")
+            self.assertEqual(json.loads(a.REPORT.read_text())["SHA"], SHA)
+            with self.assertRaises(a.Blocked):
+                a.audit({**ENV, **flags, "GITHUB_RUN_ATTEMPT": "2"})
+            req.assert_called_once()
+
+if __name__ == "__main__":
+    unittest.main()

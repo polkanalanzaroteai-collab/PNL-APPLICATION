@@ -1,0 +1,104 @@
+name: PNL Grok independent auditor
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/pnl-grok-auditor.yml'
+      - 'scripts/pnl_grok_audit.py'
+      - 'scripts/test_pnl_grok_audit.py'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "auth: model metadata only; dry_run: GitHub evidence only; audit: paid"
+        type: choice
+        options: [auth, dry_run, audit]
+        default: auth
+      task_id:
+        description: "Canonical TASK_ID (required for dry_run/audit)"
+        type: string
+      target_sha:
+        description: "Full target commit SHA (required for dry_run/audit)"
+        type: string
+      pr_number:
+        description: "PR number (required for dry_run/audit)"
+        type: string
+      confirm_paid:
+        description: "Explicit authorization for this paid request"
+        type: boolean
+        default: false
+permissions: {}
+jobs:
+  offline:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s scripts -p test_pnl_grok_audit.py -v
+  dispatch:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: pnl-grok-dispatch
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+      actions: read
+    env:
+      MODE: ${{ inputs.mode }}
+      TASK_ID: ${{ inputs.task_id }}
+      TARGET_SHA: ${{ inputs.target_sha }}
+      PR_NUMBER: ${{ inputs.pr_number }}
+      CONFIRM_PAID: ${{ inputs.confirm_paid }}
+      PAID_ENABLED: ${{ vars.PNL_GROK_PAID_ENABLED }}
+      PREPAID_ONLY_VERIFIED: ${{ vars.PNL_GROK_PREPAID_ONLY_VERIFIED }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s scripts -p test_pnl_grok_audit.py -v
+      - name: Authenticate without inference
+        if: inputs.mode == 'auth'
+        env:
+          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+        run: python3 scripts/pnl_grok_audit.py auth
+      - name: Validate GitHub evidence and budget gate
+        if: inputs.mode != 'auth'
+        id: plan
+        run: python3 scripts/pnl_grok_audit.py plan
+      - name: Reserve daily request BEFORE billing
+        if: inputs.mode == 'audit'
+        uses: actions/upload-artifact@65462800fd760344b1a7b4382951275a0abb4808
+        with:
+          name: ${{ steps.plan.outputs.daily }}
+          path: grok-reservation.json
+          retention-days: 30
+          if-no-files-found: error
+      - name: Reserve exact task and SHA BEFORE billing
+        if: inputs.mode == 'audit'
+        uses: actions/upload-artifact@65462800fd760344b1a7b4382951275a0abb4808
+        with:
+          name: ${{ steps.plan.outputs.dedup }}
+          path: grok-reservation.json
+          retention-days: 30
+          if-no-files-found: error
+      - name: Single bounded advisory inference
+        if: inputs.mode == 'audit'
+        env:
+          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+        run: python3 scripts/pnl_grok_audit.py audit
+      - name: Preserve report (including blocked outcome)
+        if: always()
+        uses: actions/upload-artifact@65462800fd760344b1a7b4382951275a0abb4808
+        with:
+          name: pnl-grok-report-${{ github.run_id }}-${{ github.run_attempt }}
+          path: grok-report.json
+          retention-days: 30
+          if-no-files-found: warn
