@@ -10,6 +10,8 @@ permissions:
   contents: read
 jobs:
   verify:
+    outputs:
+      terminal: ${{ steps.route.outputs.terminal }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
@@ -17,9 +19,66 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha }}
+      - name: Route terminal data to separately trusted validation
+        id: route
+        run: |
+          python3 - <<'PY'
+          import json, os
+          with open("tasks.json") as f: status=json.load(f)["PNL-APP-003"]["status"]
+          terminal=status in ("PASS","CANCELLED","SUPERSEDED")
+          with open(os.environ["GITHUB_OUTPUT"],"a") as out:
+              out.write("terminal="+str(terminal).lower()+"\n")
+          PY
       - name: Verify isolated deterministic regressions
         run: python3 test_state.py
       - name: Read candidate checkpoint without writing
+        if: steps.route.outputs.terminal == 'false'
         run: |
           python3 state.py read PNL-APP-003 Work > /dev/null
           python3 state.py watch
+  terminal_read:
+    needs: verify
+    if: needs.verify.outputs.terminal == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      issues: read
+    steps:
+      - name: Checkout trusted base only, never terminal candidate code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.base.sha }}
+      - name: Validate exact data-only PR and unchanged trusted code before pins
+        id: preflight
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PINNED_SOURCE: ${{ github.event.pull_request.base.sha }}
+          MODE: preflight
+          CANDIDATE_PR: ${{ github.event.pull_request.number }}
+          CANDIDATE_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 scripts/pnl_b3_terminal.py
+      - name: Trusted terminal candidate read and watch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PINNED_SOURCE: ${{ github.event.pull_request.base.sha }}
+          MODE: validate_candidate
+          CANDIDATE_PR: ${{ github.event.pull_request.number }}
+          CANDIDATE_SHA: ${{ github.event.pull_request.head.sha }}
+          REPORT_COMMENT_ID: ${{ steps.preflight.outputs.report_comment_id }}
+          PNL_SOLO_NOPAID_TRUSTED_SHA: ${{ vars.PNL_SOLO_NOPAID_TRUSTED_SHA }}
+          PNL_SOLO_CI_WORKFLOW_BLOB: ${{ vars.PNL_SOLO_CI_WORKFLOW_BLOB }}
+          PNL_SOLO_NOPAID_REPORT_SHA256: ${{ vars.PNL_SOLO_NOPAID_REPORT_SHA256 }}
+          PNL_SOLO_NOPAID_OWNER_ID: ${{ vars.PNL_SOLO_NOPAID_OWNER_ID }}
+          PNL_SOLO_OWNER_ATTESTATION_SHA256: ${{ vars.PNL_SOLO_OWNER_ATTESTATION_SHA256 }}
+        run: python3 scripts/pnl_b3_terminal.py
+      - name: Preserve trusted terminal candidate readback
+        uses: actions/upload-artifact@65462800fd760344b1a7b4382951275a0abb4808
+        with:
+          name: pnl-b3-terminal-${{ github.run_id }}-${{ github.run_attempt }}
+          path: terminal-result/
+          retention-days: 30
+          if-no-files-found: error
