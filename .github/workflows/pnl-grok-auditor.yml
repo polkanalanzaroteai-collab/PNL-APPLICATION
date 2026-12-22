@@ -68,6 +68,7 @@ jobs:
       CONFIRM_PAID: ${{ inputs.confirm_paid }}
       PAID_ENABLED: ${{ vars.PNL_GROK_PAID_ENABLED }}
       B3_SLICE_PAID_ENABLED: ${{ vars.PNL_GROK_B3_SLICE_PAID_ENABLED }}
+      B3_OWNER_BALANCE_OBSERVATION: ${{ vars.PNL_GROK_B3_OWNER_BALANCE_OBSERVATION }}
       PREPAID_ONLY_VERIFIED: ${{ vars.PNL_GROK_PREPAID_ONLY_VERIFIED }}
       GH_TOKEN: ${{ github.token }}
     steps:

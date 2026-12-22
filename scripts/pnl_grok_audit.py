@@ -158,10 +158,17 @@ def paid_gate(env):
                 ("CONFIRM_PAID", "PAID_ENABLED", "PREPAID_ONLY_VERIFIED")),
             "paid disabled: explicit approval and verified prepaid-only provider limit required")
 
-def paid_gate_slice(env,sid):
-    require(sid in SLICES and all(env.get(k)=="true" for k in
-            ("CONFIRM_PAID","B3_SLICE_PAID_ENABLED","PREPAID_ONLY_VERIFIED")),
-            "slice paid disabled: dedicated explicit approval and verified prepaid-only limit required")
+# Owner observed $10 credit, $0 used, and $3 auto-top-up threshold on 22 Dec.
+# This is an owner budget observation, NOT a provider-enforced cap or prepaid-only proof.
+B3_OWNER_OBSERVATION = "2026-12-22T12:25Z:1000:300"
+B3_BUDGET_DAY = "2026-12-22"
+
+def paid_gate_slice(env,sid,day=None):
+    today = day or datetime.datetime.now(datetime.timezone.utc).date().isoformat()
+    require(sid in SLICES and today==B3_BUDGET_DAY and env.get("PAID_ENABLED")=="false"
+            and all(env.get(k)=="true" for k in ("CONFIRM_PAID","B3_SLICE_PAID_ENABLED"))
+            and env.get("B3_OWNER_BALANCE_OBSERVATION")==B3_OWNER_OBSERVATION,
+            "slice paid disabled: today's exact owner budget observation and isolated approval required")
 
 def check_pr(pr, sha):
     require(pr["head"]["sha"] == sha and pr["head"]["repo"]["full_name"] == REPO
@@ -318,9 +325,9 @@ def reserve_daily(task,sha,pr,day,sid):
         for slot in SLICES:
             ensure_unused(reservation_names(task,sha,pr,day,slot)[0])
     else:
-        # The one-off approval expires well before the 30-day reservation retention.
-        require(sid in SLICES and "2026-12-22"<=day<="2026-12-29",
-                "unknown or expired B3 paid slot")
+        # Today only. Request bounds are best effort; auto-top-up remains enabled.
+        require((task,sha,pr)==("PNL-APP-003",SLICE_TARGET,3) and sid in SLICES
+                and day==B3_BUDGET_DAY, "unknown or expired B3 paid slot")
         if sid=="B3-SOLO-ARTIFACT":
             _,first=reservation_names(task,sha,pr,day,"B3-SOLO-TRUST")
             result=gh("/actions/artifacts?per_page=100&name="+first)
@@ -331,12 +338,25 @@ def reserve_daily(task,sha,pr,day,sid):
             require(previous.get("name")==first and type(run_id) is int,
                     "first slice reservation unavailable")
             run=gh("/actions/runs/"+str(run_id))
-            require(run.get("id")==run_id and run.get("workflow_id")==461170778 and
+            workflow_sha=os.environ.get("GITHUB_SHA","")
+            require(re.fullmatch(r"[0-9a-f]{40}",workflow_sha) and run.get("head_sha")==workflow_sha
+                    and run.get("id")==run_id and run.get("workflow_id")==461170778 and
                     run.get("path")==".github/workflows/pnl-grok-auditor.yml" and
                     run.get("event")=="workflow_dispatch" and run.get("head_branch")=="main" and
                     run.get("head_repository",{}).get("full_name")==REPO and run.get("run_attempt")==1 and
                     run.get("status")=="completed" and run.get("conclusion")=="success",
-                    "first B3 slice has not completed successfully")
+                    "first B3 slice has not completed successfully on this exact budget workflow")
+            # This exact workflow can succeed on a paid TRUST reservation only
+            # after parse_response verifies the provider's actual cost <= $0.03.
+            # Require the immutable report artifact from that same run as evidence.
+            artifacts=gh("/actions/runs/"+str(run_id)+"/artifacts?per_page=100")
+            reports=[a for a in artifacts.get("artifacts",[]) if
+                     a.get("name")==f"pnl-grok-report-{run_id}-1"]
+            require(len(reports)==1 and reports[0].get("expired") is False
+                    and re.fullmatch(r"sha256:[0-9a-f]{64}",str(reports[0].get("digest","")))
+                    and reports[0].get("workflow_run",{}).get("id")==run_id
+                    and reports[0].get("workflow_run",{}).get("head_sha")==workflow_sha,
+                    "first B3 actual-cost report not authenticated")
     daily,dedup=reservation_names(task,sha,pr,day,sid)
     if sid:
         ensure_unused(daily)
@@ -441,7 +461,17 @@ def audit(env):
     if not sid:
         check_pr(gh("/pulls/" + str(pr)), sha)
     # Exactly one POST, no tools, retries or automatic follow-up.
-    response = request(XAI + "/responses", key, payload_for(evidence))
+    payload=payload_for(evidence)
+    if sid:
+        # max_output_tokens and byte budget reduce estimated cost, not a hard
+        # USD ceiling: provider reasoning/charging behavior may differ.
+        require(payload["model"]=="grok-4.7" and payload["max_output_tokens"]==1200
+                and payload["tools"]==[] and size(evidence)<=MAX_BODY-700,
+                "slice request exceeds owner-approved request envelope")
+        require(reservation.get("day")==B3_BUDGET_DAY and
+                datetime.datetime.now(datetime.timezone.utc).date().isoformat()==B3_BUDGET_DAY,
+                "expired slice reservation")
+    response = request(XAI + "/responses", key, payload)
     value, stats = parse_response(response, evidence)
     if sid:
         require(collect_slice(task,sha,pr,sid)==evidence,"immutable slice changed after review")
