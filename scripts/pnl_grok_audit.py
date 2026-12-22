@@ -11,7 +11,7 @@ from pathlib import Path
 
 REPO = "polkanalanzaroteai-collab/PNL-APPLICATION"
 GH = "https://api.github.com/repos/" + REPO
-XAI = "https://api.grok.com/v1"
+XAI = "https://api.x.ai/v1"
 MODEL = "grok-4.7"
 MAX_BODY = 7000  # UTF-8 bytes, not a provider token guarantee
 MAX_VISIBLE = 1200

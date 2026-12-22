@@ -46,7 +46,7 @@ class AuditTests(unittest.TestCase):
         with patch.dict(os.environ, {"XAI_API_KEY": "fake-secret"}), \
              patch.object(a, "request", return_value={"data": [{"id": a.MODEL}]}) as req:
             a.auth()
-            req.assert_called_once_with(a.XAI + "/models", "fake-secret")
+            req.assert_called_once_with("https://api.x.ai/v1/models", "fake-secret")
             self.assertEqual(json.loads(a.REPORT.read_text())["inference_calls"], 0)
             self.assertNotIn("fake-secret", a.REPORT.read_text())
 
@@ -121,7 +121,7 @@ class AuditTests(unittest.TestCase):
         with patch.object(a, "gh", return_value=pr), patch.object(a, "request", return_value=self.response()) as req:
             a.audit({**ENV, **flags})
             req.assert_called_once()
-            self.assertEqual(req.call_args.args[0], a.XAI + "/responses")
+            self.assertEqual(req.call_args.args[0], "https://api.x.ai/v1/responses")
             self.assertEqual(json.loads(a.REPORT.read_text())["SHA"], SHA)
             with self.assertRaises(a.Blocked):
                 a.audit({**ENV, **flags, "GITHUB_RUN_ATTEMPT": "2"})
