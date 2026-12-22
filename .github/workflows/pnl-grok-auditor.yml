@@ -21,6 +21,11 @@ on:
       pr_number:
         description: "PR number (required for dry_run/audit)"
         type: string
+      slice_id:
+        description: "Optional immutable deployed B3 review slice (never terminal task acceptance)"
+        type: choice
+        options: [none, B3-SOLO-TRUST, B3-SOLO-ARTIFACT]
+        default: none
       proof_path:
         description: "Public canonical proof JSON path at target SHA (required for dry_run/audit)"
         type: string
@@ -59,8 +64,10 @@ jobs:
       TARGET_SHA: ${{ inputs.target_sha }}
       PR_NUMBER: ${{ inputs.pr_number }}
       PROOF_PATH: ${{ inputs.proof_path }}
+      SLICE_ID: ${{ inputs.slice_id }}
       CONFIRM_PAID: ${{ inputs.confirm_paid }}
       PAID_ENABLED: ${{ vars.PNL_GROK_PAID_ENABLED }}
+      B3_SLICE_PAID_ENABLED: ${{ vars.PNL_GROK_B3_SLICE_PAID_ENABLED }}
       PREPAID_ONLY_VERIFIED: ${{ vars.PNL_GROK_PREPAID_ONLY_VERIFIED }}
       GH_TOKEN: ${{ github.token }}
     steps:
