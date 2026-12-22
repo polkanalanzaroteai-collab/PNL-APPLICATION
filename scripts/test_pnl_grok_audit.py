@@ -57,6 +57,52 @@ class AuditTests(unittest.TestCase):
             with self.assertRaises(a.Blocked):
                 a.bind_proof(TASK,SHA,main,{"STEP_ID":"E0.1"},PROOF_PATH)
 
+    def test_plan_covers_bound_logs_not_unrelated_or_deleted_files(self):
+        main = "d"*40
+        artifact_path = "logs/PNL-APP-003-result.txt"
+        artifact = b"reviewed result"
+        assignment = {TASK: {"rev": 2, "STEP_ID": "E0.1", "owner": "Work", "source_commit": "b"*40}}
+        proof = {"TASK_ID": TASK, "STEP_ID": "E0.1", "revision": 2, "author": "Work",
+                 "source_commit": "b"*40, "status": "PASS", "actual": "candidate result",
+                 "artifacts": {artifact_path: hashlib.sha256(artifact).hexdigest()}}
+        raw = json.dumps(proof).encode()
+        contents = {(main, "tasks.json"): json.dumps(assignment).encode(),
+                    (SHA, PROOF_PATH): raw, (SHA, artifact_path): artifact}
+        state = f"TASK_ID: {TASK}\nSTEP_ID: E0.1\nPHASE: E0\nSTATUS: BLOCKED\nNEXT: review"
+        files = [{"filename": name, "status": "added", "additions": 1, "deletions": 0}
+                 for name in (PROOF_PATH, artifact_path)]
+        files.append({"filename": "QUALITY.md", "status": "modified",
+                      "patch": "+test", "additions": 1, "deletions": 0})
+        pr = {"head": {"sha": SHA, "repo": {"full_name": a.REPO}}, "base": {"ref": "main"},
+              "state": "open", "user": {"login": "Work"}, "changed_files": len(files)}
+        def github(path):
+            if path == "/commits/main": return {"sha": main}
+            if path == "/pulls/3": return pr
+            if path == "/pulls/3/files?per_page=100": return files
+            if path == "/pulls/3/reviews?per_page=100": return []
+            if path == f"/commits/{SHA}/check-runs?per_page=100": return {"check_runs": [], "total_count": 0}
+            if path == f"/compare/{'b'*40}...{SHA}": return {"status": "ahead"}
+            self.fail(path)
+        env = {**ENV, "MODE": "audit", "CONFIRM_PAID": "true", "PAID_ENABLED": "true",
+               "PREPAID_ONLY_VERIFIED": "true", "GITHUB_RUN_ID": "42", "GITHUB_OUTPUT": "output"}
+        with patch.object(a, "proof_bytes", side_effect=lambda sha,path: contents[(sha,path)]), \
+             patch.object(a, "raw_file", return_value=state), patch.object(a, "gh", side_effect=github), \
+             patch.object(a, "ensure_unused"), patch.object(a, "request") as req:
+            a.plan(env)
+            planned = json.loads(a.PLAN.read_text())
+            self.assertEqual(planned["omitted"], [])
+            self.assertEqual(planned["items"]["artifacts:0"][artifact_path]["content"], artifact.decode())
+            files[1]["status"] = "modified"
+            files[1]["deletions"] = 1
+            with self.assertRaises(a.Blocked):
+                a.plan(env)
+            files[1].update(status="added", deletions=0)
+            files.append({"filename": "logs/unrelated.txt", "status": "added", "additions": 1, "deletions": 0})
+            pr["changed_files"] = len(files)
+            with self.assertRaises(a.Blocked):
+                a.plan(env)
+            req.assert_not_called()
+
     def test_paid_default_closed(self):
         with patch.object(a, "request") as req:
             with self.assertRaises(a.Blocked):

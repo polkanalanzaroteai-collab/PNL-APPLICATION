@@ -188,6 +188,12 @@ def collect(task, sha, number, proof_path):
     for i, file in enumerate(files):
         name = file["filename"]
         if name not in ALLOWED or not file.get("patch"):
+            # Exact HEAD contents already included in proof:0 / artifacts:0.
+            # Do not let bound contents conceal deleted lines or renamed paths.
+            if (name == manifest["path"] or name in verified) and (
+                    file.get("status") in ("added", "modified")
+                    and file.get("deletions") == 0 and not file.get("previous_filename")):
+                continue
             omitted.append("file:" + str(i))
             continue
         patch = file["patch"]
