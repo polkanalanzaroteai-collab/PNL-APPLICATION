@@ -139,12 +139,14 @@ class AuditTests(unittest.TestCase):
 
     def test_slice_paid_gate_and_distinct_daily_slots(self):
         first,second="B3-SOLO-TRUST","B3-SOLO-ARTIFACT"
-        flags={"CONFIRM_PAID":"true","PREPAID_ONLY_VERIFIED":"true","PAID_ENABLED":"true"}
-        with self.assertRaises(a.Blocked): a.paid_gate_slice(flags,first)
-        flags.update(B3_SLICE_PAID_ENABLED="true",PAID_ENABLED="false")
-        a.paid_gate_slice(flags,first)
+        flags={"CONFIRM_PAID":"true","PREPAID_ONLY_VERIFIED":"false","PAID_ENABLED":"false"}
+        with self.assertRaises(a.Blocked): a.paid_gate_slice(flags,first,a.B3_BUDGET_DAY)
+        flags.update(B3_SLICE_PAID_ENABLED="true",B3_OWNER_BALANCE_OBSERVATION=a.B3_OWNER_OBSERVATION)
+        a.paid_gate_slice(flags,first,a.B3_BUDGET_DAY)
+        with self.assertRaises(a.Blocked): a.paid_gate_slice(flags,first,"2026-12-23")
+        with self.assertRaises(a.Blocked): a.paid_gate_slice({**flags,"PAID_ENABLED":"true"},first,a.B3_BUDGET_DAY)
         with self.assertRaises(a.Blocked): a.paid_gate(flags)
-        args=(TASK,a.SLICE_TARGET,3,"2026-12-22")
+        args=("PNL-APP-003",a.SLICE_TARGET,3,a.B3_BUDGET_DAY)
         generic,_=a.reservation_names(*args)
         daily_a,dedup_a=a.reservation_names(*args,first)
         daily_b,dedup_b=a.reservation_names(*args,second)
@@ -155,6 +157,27 @@ class AuditTests(unittest.TestCase):
             self.assertIn(daily_a,[x.args[0] for x in unused.call_args_list])
             self.assertIn(daily_b,[x.args[0] for x in unused.call_args_list])
             with self.assertRaises(a.Blocked): a.reserve_daily(*args,second)
+        # Unrelated or old workflow success is not a first paid cost check.
+        workflow_sha="9"*40
+        previous={"name":dedup_a,"workflow_run":{"id":21}}
+        run={"id":21,"workflow_id":461170778,"path":".github/workflows/pnl-grok-auditor.yml",
+             "event":"workflow_dispatch","head_branch":"main","head_repository":{"full_name":a.REPO},
+             "head_sha":"8"*40,"run_attempt":1,"status":"completed","conclusion":"success"}
+        report={"name":"pnl-grok-report-21-1","expired":False,"digest":"sha256:"+"a"*64,
+                "workflow_run":{"id":21,"head_sha":workflow_sha}}
+        def gh(path):
+            if path.startswith("/actions/artifacts?"): return {"total_count":1,"artifacts":[previous]}
+            if path=="/actions/runs/21": return run
+            if path=="/actions/runs/21/artifacts?per_page=100": return {"artifacts":[report]}
+            self.fail(path)
+        with patch.object(a,"ensure_unused"), patch.object(a,"gh",side_effect=gh), \
+             patch.dict(os.environ,{"GITHUB_SHA":workflow_sha}):
+            with self.assertRaises(a.Blocked): a.reserve_daily(*args,second)
+            run["head_sha"]=workflow_sha
+            report["workflow_run"]["id"]=22
+            with self.assertRaises(a.Blocked): a.reserve_daily(*args,second)
+            report["workflow_run"]["id"]=21
+            self.assertEqual(a.reserve_daily(*args,second),(daily_b,dedup_b))
 
     def test_paid_default_closed(self):
         with patch.object(a, "request") as req:
