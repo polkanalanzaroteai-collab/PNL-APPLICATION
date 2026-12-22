@@ -1,0 +1,9 @@
+{
+  "TASK_ID": "PNL-E0-B3-CAS-001",
+  "STEP_ID": "E0.1/B3",
+  "base_sha": "730ff5896d5bbc9536311df9303f439c54389228",
+  "canonical_revision": 4,
+  "canonical_status": "BLOCKED",
+  "candidate": "B",
+  "purpose": "Remote non-force stale SHA exclusion on isolated branch only; not a production record or terminal proof"
+}
