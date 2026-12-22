@@ -1,16 +1,16 @@
-# Punkt wznowienia · 22.12.2026 · rewizja 3
+# Punkt wznowienia · 22.12.2026 · rewizja dokumentu 4
 TASK_ID: PNL-APP-003
 STEP_ID: E0.1
 PHASE: E0
 STATUS: BLOCKED
 EXPECTED: spójne wznowienie pracy, kontrola współpracy i dowody T01–T10.
-ACTUAL: 14 dokumentów V2.0 na main; odczyt Work i QA, MEMORY.md i ROADMAP.md. Poprawkę walidatora B3 scalono w PR #3, CI exact HEAD 51040489372 zakończyło się sukcesem. Security Audit: kontrola kodu zakończona, brak odbioru live. Grok 51060539544: nieudane zapytanie, koszt i wynik niepotwierdzone. B3 BLOCKED.
-EVIDENCE: [Reverse Proof](./logs/PNL-APP-003-REVERSE-PROOF-2fc9326.md), [integracje](./INTEGRATION_STATUS.md), [blokady](./BLOCKERS.md), [PR #3 CI](https://github.com/polkanalanzaroteai-collab/PNL-APPLICATION/actions/runs/51040489372), [Security Audit](https://github.com/polkanalanzaroteai-collab/PNL-APPLICATION/pull/3#issuecomment-7951448868), [Grok – failure](https://github.com/polkanalanzaroteai-collab/PNL-APPLICATION/actions/runs/51060539544).
-NEXT: Kontynuować bez płatnych zapytań: PNL-E0-B3-LIVE-001, jeden rzeczywisty śledzony przydział w izolowanej gałęzi, dowód wyniku związany z TASK_ID i SHA oraz niezależny odbiór; nie zamykać B3 bez dowodów przejścia stanu.
+ACTUAL: PR #3 scalony, exact-head CI 51040489372 i zakresowa kontrola Security Audit potwierdzone. PNL-E0-B3-LIVE-001 wykonany w GitHub Actions 51062509670: rzeczywisty inwentarz E0 i lokalny zapis/odczyt rev 3→4, BLOCKED; kanoniczny tasks.json pozostaje rev 3 BLOCKED. Security Audit niezależnie zweryfikował ZIP i wszystkie siedem sum członków: zakresowy PASS inwentaryzacji; brak odbioru terminalnego i modelowego przydziału. Grok 51060539544 failure, koszt/wynik niepotwierdzone.
+EVIDENCE: [Reverse Proof](./logs/PNL-APP-003-REVERSE-PROOF-2fc9326.md), [integracje](./INTEGRATION_STATUS.md), [blokady](./BLOCKERS.md), [PR #3 CI](https://github.com/polkanalanzaroteai-collab/PNL-APPLICATION/actions/runs/51040489372), [Security Audit](https://github.com/polkanalanzaroteai-collab/PNL-APPLICATION/pull/3#issuecomment-7951448868), [Grok – failure](https://github.com/polkanalanzaroteai-collab/PNL-APPLICATION/actions/runs/51060539544), [izolowane wykonanie](https://github.com/polkanalanzaroteai-collab/PNL-APPLICATION/actions/runs/51062509670), [artefakt ZIP](https://github.com/polkanalanzaroteai-collab/PNL-APPLICATION/actions/runs/51062509670/artifacts/17548533620).
+NEXT: Uzyskać decyzję właściciela o dopuszczeniu niezależnej bezpłatnej recenzji powiązanej z SHA i dowodem zamiast wymaganego Grok audit; zachować kontrolę CI, owner pin i chroniony zapis. B3 nie zamykać bez pełnego dowodu. Nie ponawiać odebranej porcji PNL-E0-B3-LIVE-001.
 MODULE: MEMORY / SSOT
-BASE_HEAD: 642d448a8c412bdfbe8d3f90db2bc979ab291584
+BASE_HEAD: 50e28d0e68a0645bff1bb71486d148665dabcf90
 Wersję zapisu odczytaj z historii Git bieżącego pliku. Nie używaj BASE_HEAD jako bieżącego HEAD.
-COMPLETED: B1 i B2 w zakresie odczytu i dokumentacji; PR #3 scalony, exact-head CI i zakresowa kontrola Security Audit potwierdzone. Nie powtarzaj konfiguracji ani aktualnych testów.
+COMPLETED: B1/B2, techniczna poprawka PR #3 i zakresowy audyt; PNL-E0-B3-LIVE-001 rzeczywisty inwentarz i izolowany zapis/odczyt zakończony. Nie ponawiać.
 BLOCKERS: B3 blokuje budowę. B4 PASS w potwierdzonym zakresie technicznym; ograniczenia poniżej.
 REQUIRED_CONTEXT: według NEXT_TASK.md i CONTEXT_INDEX.md.
 
@@ -36,3 +36,10 @@ NEXT_B4: ponowna autoryzacja najpóźniej po 7 dniach od ostatniej zgody; odczyt
 - [Security Audit](https://github.com/polkanalanzaroteai-collab/PNL-APPLICATION/pull/3#issuecomment-7951448868): odrębna kontrola kodu wskazuje wymóg niezależnych pinów i dowodów; komentarz na koncie właściciela, nie formalne APPROVED ani podpis kryptograficzny.
 - [Grok 51060539544](https://github.com/polkanalanzaroteai-collab/PNL-APPLICATION/actions/runs/51060539544), attempt 1: zbieranie dowodów i obie rezerwacje success; pojedyncze inference failure (64 s), raport zachowany; dokładna przyczyna i koszt nieznane. Brak uprawnionej ponownej próby ani drugiego płatnego zapytania. Nie deklarować wyniku recenzji.
 - B4 techniczny PASS pozostaje bez zmian. B3: brak dowodu pełnego cyklu przydział → wykonanie → niezależny odbiór → zapis stanu → kolejny krok. Nie zmieniono tasks.json, walidatora ani reguł main. Następny krok jak w NEXT_TASK.md.
+
+## Aktualizacja · 22.12.2026 · PNL-E0-B3-LIVE-001
+- TASK_ID: PNL-E0-B3-LIVE-001; STEP_ID: E0.1/B3; source SHA: 50e28d0e68a0645bff1bb71486d148665dabcf90; wykonawca: deterministyczny GitHub Actions (nie model).
+- [Run](https://github.com/polkanalanzaroteai-collab/PNL-APPLICATION/actions/runs/51062509670) 51062509670, workflow 463915466, workflow_dispatch, attempt 1, success. [ZIP](https://github.com/polkanalanzaroteai-collab/PNL-APPLICATION/actions/runs/51062509670/artifacts/17548533620) 17548533620, SHA-256 `8d4b76b2e43ee0162667e2c6c073435ebf4f5b8b6e491cae27d7eaaccd137797`; metadane GitHub wiążą ZIP z run i source SHA. Koordynator pobrał ZIP i sprawdził sumy członków; niezależny Security Audit bezpośrednio zweryfikował ZIP i wszystkie siedem sum członków — zakresowy PASS.
+- ACTUAL: przypięty inwentarz kanonicznych dokumentów, statusu, następnego zadania, blokad i istniejących dowodów; lokalne tasks.json PNL-APP-003 rev 3→4 BLOCKED, wyłącznie ten klucz zmieniony, watcher przed/po zgodny. Kanoniczny main bez zmiany rekordu, rev 3 BLOCKED.
+- Uwaga: pole model_API inwentarza jest heurystyką tekstową; oznacza własny workflow jako true, lecz ta egzekucja nie wykonała inference. Nie traktować heurystyki jako dowodu wywołania modelu.
+- STATUS: wykonanie izolowane zakończone; odbiór terminalny B3 BLOCKED. Nie powtarzać wykonania; niezależny odbiór ZIP zakończony; konieczna jawna decyzja o dopuszczonym mechanizmie bezpłatnej recenzji, zachowując istniejące bramki SHA/CI/owner/chronionego zapisu. B4 techniczny PASS bez zmian.
