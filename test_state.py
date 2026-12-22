@@ -122,6 +122,83 @@ except (state.Invalid,KeyError,ValueError,TypeError,OSError) as exc: sys.exit('B
   for key,val in saved.items():
    os.environ.pop(key,None)
    if val is not None: os.environ[key]=val
+ # New no-paid path: actual runtime pins and owner-authenticated report are
+ # mandatory. Fixture success is NOT a live review or project PASS.
+ review(1,'PASS',reviewer='Security Audit')
+ no=json.loads(Path('review.json').read_text())
+ no.update(mode='solo-nopaid-v1',report_comment_id=91,ci_run_id=92)
+ write_json('review.json',no)
+ bound={x:no[x] for x in ('TASK_ID','STEP_ID','revision','source_commit','decision','proof_sha256')}
+ report={**bound,'stage':'E0','PR':7,'SHA':'b'*40,'reviewer':'Security Audit','advisory_only':True,
+         'STATUS':'NO_ISSUE_FOUND','FINDINGS':[],'artifacts':{'result.txt':sha('result.txt')},
+         'review_source':'synthetic fixture only'}
+ body=json.dumps(report,ensure_ascii=False)
+ report_sha=hashlib.sha256(body.encode()).hexdigest()
+ owner={**bound,'stage':'E0','PR':7,'SHA':'b'*40,'reviewer':'Security Audit','report_sha256':report_sha,
+        'report_comment_id':91,'ci_run_id':92,'owner_id':338784376,'trusted_sha':'c'*40}
+ f=json.loads(Path('fixture.json').read_text())
+ repo='polkanalanzaroteai-collab/PNL-APPLICATION'
+ ci_path='.github/workflows/pnl-b3-verification.yml'
+ f.update({'compare/'+'c'*40+'...'+'e'*40:{'status':'ahead'},
+           'rules/branches/main':[{'type':'pull_request'},{'type':'non_fast_forward'},{'type':'deletion'}],
+           'actions/runs/92':{'id':92,'workflow_id':461180132,'path':ci_path,'head_sha':'b'*40,
+                              'event':'pull_request','status':'completed','conclusion':'success',
+                              'head_repository':{'full_name':repo},
+                              'pull_requests':[{'number':7,'head':{'sha':'b'*40},'base':{'ref':'main'}}],
+                              'check_suite_id':93},
+           'check-suites/93':{'id':93,'head_sha':'b'*40,'repository':{'full_name':repo},
+                              'pull_requests':[{'number':7,'head':{'sha':'b'*40},'base':{'ref':'main'}}]},
+           'contents/'+ci_path+'?ref='+'b'*40:{'sha':'f'*40},
+           'issues/comments/91':{'id':91,'issue_url':'https://api.github.com/repos/'+repo+'/issues/7',
+                                 'author_association':'OWNER','user':{'id':338784376},'body':body}})
+ raw=Path('state.py').read_bytes()
+ blob=hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()
+ for ref in ('c'*40,'e'*40):
+  f['contents/state.py?ref='+ref]={'type':'file','sha':blob}
+ for path in ('proof.json','result.txt'):
+  raw=Path(path).read_bytes()
+  blob=hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()
+  for ref in ('b'*40,'d'*40,'e'*40):
+   f['contents/'+path+'?ref='+ref]={'type':'file','sha':blob}
+ write_json('fixture.json',f)
+ pins={'PNL_SOLO_NOPAID_TRUSTED_SHA':'c'*40,'PNL_SOLO_CI_WORKFLOW_BLOB':'f'*40,
+       'PNL_SOLO_NOPAID_REPORT_SHA256':report_sha,'PNL_SOLO_NOPAID_OWNER_ID':'338784376',
+       'PNL_SOLO_OWNER_ATTESTATION_SHA256':hashlib.sha256(canonical(owner)).hexdigest()}
+ saved={key:os.environ.pop(key,None) for key in pins}
+ try:
+  run('write',k,'Work',1,'PASS','ok','proof.json','stop','review.json',fail=True)
+  assert_watch(k)
+  os.environ.update(pins)
+  manipulate('issues/comments/91','body',body+' ')
+  run('write',k,'Work',1,'PASS','ok','proof.json','stop','review.json',fail=True)
+  write_json('fixture.json',f)
+  manipulate('actions/runs/92','head_sha','0'*40)
+  run('write',k,'Work',1,'PASS','ok','proof.json','stop','review.json',fail=True)
+  write_json('fixture.json',f)
+  manipulate('actions/runs/92','pull_requests',[{'number':8,'head':{'sha':'b'*40},'base':{'ref':'main'}}])
+  run('write',k,'Work',1,'PASS','ok','proof.json','stop','review.json',fail=True)
+  write_json('fixture.json',f)
+  manipulate('issues/comments/91','user',{'id':1})
+  run('write',k,'Work',1,'PASS','ok','proof.json','stop','review.json',fail=True)
+  write_json('fixture.json',f)
+  os.environ['PNL_SOLO_OWNER_ATTESTATION_SHA256']='0'*64
+  run('write',k,'Work',1,'PASS','ok','proof.json','stop','review.json',fail=True)
+  os.environ.update(pins)
+  # Actual GitHub run responses may have an empty pull_requests list; only a
+  # confirmed association from its own authenticated check suite can recover.
+  manipulate('actions/runs/92','pull_requests',[])
+  manipulate('check-suites/93','pull_requests',[])
+  run('write',k,'Work',1,'PASS','ok','proof.json','stop','review.json',fail=True)
+  write_json('fixture.json',f)
+  manipulate('actions/runs/92','pull_requests',[])
+  before=Path('tasks.json').read_bytes()
+  run('write',k,'Work',1,'PASS','ok','proof.json','stop','review.json')
+  assert k not in run('watch')
+  Path('tasks.json').write_bytes(before)
+ finally:
+  for key,val in saved.items():
+   os.environ.pop(key,None)
+   if val is not None: os.environ[key]=val
  review(1,'PASS')
  run('write',k,'Work',1,'PASS','ok','proof.json','stop','review.json')
  assert k not in run('watch')

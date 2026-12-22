@@ -201,6 +201,96 @@ def verify_solo_review(review, proof_name, proof):
             check(result.get('type')=='file' and result.get('sha')==blob,'reviewed or canonical artifact differs from local evidence')
     check(github_get('branches/main').get('commit',{}).get('sha')==main_sha,'main changed during verification')
 
+def verify_nopaid_review(review, proof_name, proof, stage):
+    # B3-specific owner-authorized advisory review. The GitHub comment is the
+    # owner's attested copy of an independent model's report, NOT its signature.
+    check((stage,review['TASK_ID'],review['STEP_ID'])==('E0','PNL-APP-003','E0.1'),
+          'no-paid review outside authorized B3 scope')
+    reviewer=review['reviewer']
+    check(reviewer in {'Security Audit','Gemini'} and proof['author'].casefold()!=reviewer.casefold(),
+          'independent no-paid reviewer required')
+    pr,head=review.get('pr'),review.get('reviewed_head')
+    comment_id,ci_id=(review.get(k) for k in ('report_comment_id','ci_run_id'))
+    check(all(type(x) is int and x>0 for x in (pr,comment_id,ci_id)) and isinstance(head,str)
+          and re.fullmatch(r'[0-9a-f]{40}',head),'invalid no-paid evidence references')
+    trusted=os.environ.get('PNL_SOLO_NOPAID_TRUSTED_SHA','')
+    ci_blob=os.environ.get('PNL_SOLO_CI_WORKFLOW_BLOB','')
+    report_sha=os.environ.get('PNL_SOLO_NOPAID_REPORT_SHA256','')
+    consent=os.environ.get('PNL_SOLO_OWNER_ATTESTATION_SHA256','')
+    owner_id=os.environ.get('PNL_SOLO_NOPAID_OWNER_ID','')
+    check(all(re.fullmatch(r'[0-9a-f]{40}',x) for x in (trusted,ci_blob)) and
+          all(re.fullmatch(r'[0-9a-f]{64}',x) for x in (report_sha,consent)) and
+          re.fullmatch(r'[1-9][0-9]*',owner_id),'trusted no-paid review/CI/owner pins unavailable')
+    info=github_get(f'pulls/{pr}')
+    check(info.get('merged') is True and info['base']['ref']=='main' and info['base']['repo']['full_name']==REPO
+          and info['head']['repo']['full_name']==REPO and info['head']['sha']==head,'review not for merged canonical result')
+    merge_sha=info.get('merge_commit_sha')
+    main=github_get('branches/main')
+    main_sha=main.get('commit',{}).get('sha')
+    check(main.get('protected') is True and all(isinstance(x,str) and re.fullmatch(r'[0-9a-f]{40}',x)
+          for x in (merge_sha,main_sha)),'canonical protection or SHA unavailable')
+    for before,after in ((merge_sha,main_sha),(review['source_commit'],head),(trusted,main_sha)):
+        check(github_get('compare/'+before+'...'+after).get('status') in {'ahead','identical'},
+              'merged/review/trusted-source ancestry mismatch')
+    rules=github_get('rules/branches/main')
+    check(isinstance(rules,list) and all(any(x.get('type')==kind for x in rules)
+          for kind in ('pull_request','non_fast_forward','deletion')),'required branch protections unavailable')
+    raw=Path(__file__).read_bytes()
+    blob=hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()
+    for ref in dict.fromkeys((trusted,main_sha)):
+        item=github_get('contents/state.py?ref='+ref)
+        check(item.get('type')=='file' and item.get('sha')==blob,'trusted validator source changed')
+    ci=github_get(f'actions/runs/{ci_id}')
+    ci_path='.github/workflows/pnl-b3-verification.yml'
+    check(ci.get('id')==ci_id and ci.get('workflow_id')==461180132 and ci.get('path')==ci_path
+          and ci.get('head_sha')==head and ci.get('event')=='pull_request' and ci.get('status')=='completed'
+          and ci.get('conclusion')=='success' and ci.get('head_repository',{}).get('full_name')==REPO,
+          'CI not successful on exact reviewed HEAD')
+    check(github_get('contents/'+ci_path+'?ref='+head).get('sha')==ci_blob,'CI workflow not pinned')
+    # A successful run on the same SHA may belong to a different PR. Use the
+    # run's authoritative PR association, or its authenticated check suite.
+    associations=ci.get('pull_requests')
+    check(isinstance(associations,list),'CI PR association unavailable')
+    if not associations:
+        suite_id=ci.get('check_suite_id')
+        check(type(suite_id) is int and suite_id>0,'CI PR association unavailable')
+        suite=github_get(f'check-suites/{suite_id}')
+        check(suite.get('id')==suite_id and suite.get('head_sha')==head
+              and suite.get('repository',{}).get('full_name')==REPO,
+              'CI check suite identity mismatch')
+        associations=suite.get('pull_requests')
+    check(isinstance(associations,list) and any(isinstance(p,dict) and p.get('number')==pr
+          and p.get('head',{}).get('sha')==head and p.get('base',{}).get('ref')=='main'
+          for p in associations),'CI not associated with exact reviewed PR')
+    comment=github_get(f'issues/comments/{comment_id}')
+    check(comment.get('id')==comment_id and comment.get('issue_url')=='https://api.github.com/repos/'+REPO+'/issues/'+str(pr)
+          and comment.get('author_association')=='OWNER' and comment.get('user',{}).get('id')==int(owner_id),
+          'review report not attested by trusted repository owner on this PR')
+    body=comment.get('body')
+    check(isinstance(body,str) and 0<len(body.encode())<=32768 and hashlib.sha256(body.encode()).hexdigest()==report_sha,
+          'owner-pinned report digest mismatch')
+    try: report=json.loads(body)
+    except ValueError as exc: raise Invalid('invalid owner-attested review report') from exc
+    bound={k:review[k] for k in ('TASK_ID','STEP_ID','revision','source_commit','decision','proof_sha256')}
+    expected={**bound,'stage':stage,'PR':pr,'SHA':head,'reviewer':reviewer,
+              'advisory_only':True,'STATUS':'NO_ISSUE_FOUND','FINDINGS':[],
+              'artifacts':proof['artifacts']}
+    check(isinstance(report,dict) and set(report)==set(expected)|{'review_source'} and
+          report.get('advisory_only') is True and type(report.get('revision')) is int and type(report.get('PR')) is int
+          and all(report.get(k)==v for k,v in expected.items()) and isinstance(report.get('review_source'),str)
+          and bool(report['review_source'].strip()) and len(report['review_source'])<=500,
+          'no-paid report not bound to exact proof and independent scope')
+    owner={**bound,'stage':stage,'PR':pr,'SHA':head,'reviewer':reviewer,'report_sha256':report_sha,
+           'report_comment_id':comment_id,'ci_run_id':ci_id,'owner_id':int(owner_id),'trusted_sha':trusted}
+    check(hashlib.sha256(canonical(owner)).hexdigest()==consent,'owner exact-result attestation unavailable')
+    for name in [proof_name,*proof['artifacts']]:
+        local=file_path(name).read_bytes()
+        blob=hashlib.sha1(b'blob '+str(len(local)).encode()+b'\0'+local).hexdigest()
+        for ref in dict.fromkeys((head,merge_sha,main_sha)):
+            result=github_get('contents/'+urllib.parse.quote(name,safe='/')+'?ref='+ref)
+            check(result.get('type')=='file' and result.get('sha')==blob,'reviewed or canonical artifact differs from local evidence')
+    check(github_get('branches/main').get('commit',{}).get('sha')==main_sha,'main changed during verification')
+
 def validate_proof(k, t, revision, status, actual, name):
     proof = read_json(name)
     check(isinstance(proof, dict), 'proof must be an object')
@@ -229,6 +319,8 @@ def validate_review(k, t, revision, status, proof_name, review_name):
     check(isinstance(review.get('findings'),str) and bool(review['findings'].strip()), 'review findings required')
     if review.get('mode') == 'solo-grok-v1':
         verify_solo_review(review, proof_name, read_json(proof_name))
+    elif review.get('mode') == 'solo-nopaid-v1':
+        verify_nopaid_review(review, proof_name, read_json(proof_name), t['stage'])
     else:
         verify_github_review(review, proof_name, read_json(proof_name)['artifacts'])
     return {review_name:digest(review_name)}
