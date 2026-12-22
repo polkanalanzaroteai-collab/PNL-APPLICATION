@@ -1,0 +1,12 @@
+{
+  "TASK_ID": "PNL-APP-003",
+  "STEP_ID": "E0.1",
+  "revision": 3,
+  "status": "BLOCKED",
+  "actual": "Real E0 operational inventory recorded in isolated run 51062509670; canonical B3 remains BLOCKED.",
+  "source_commit": "ae8c20e6122f48708f1cf72c18f3af0753f26805",
+  "author": "Work",
+  "artifacts": {
+    "logs/PNL-E0-B3-LIVE-001-inventory.json": "e44d1deae19c4dfa53c6f8fe717dc88b08671d5af8fba61ae142f80dbbe4daf7"
+  }
+}

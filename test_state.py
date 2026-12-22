@@ -25,6 +25,7 @@ except (state.Invalid,KeyError,ValueError,TypeError,OSError) as exc: sys.exit('B
 """)
  baseline=json.loads(Path('tasks.json').read_text())[k]
  baseline.update(rev=0,status='BLOCKED',source_commit='a'*40,evidence={'BLOCKERS.md':sha('BLOCKERS.md')})
+ for key in ('proof','review','until'): baseline.pop(key,None)
  data={k:baseline,'hold':dict(baseline),'independent':dict(baseline,evidence={'DATA.md':sha('DATA.md')}),'dependent':dict(baseline,owner='DATA',module='DATA',deps=['hold'])}
  write_json('tasks.json',data)
  def read(key=k,actor='Work'):return json.loads(run('read',key,actor))
