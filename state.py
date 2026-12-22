@@ -2,6 +2,7 @@
 import datetime as dt
 import fcntl
 import hashlib
+import io, zipfile
 import json
 import os
 from pathlib import Path
@@ -145,6 +146,61 @@ def verify_github_review(review, proof_name, artifacts):
     check(github_get('branches/main').get('commit',{}).get('sha')==main_sha,
           'main changed during verification')
 
+def verify_solo_review(review, proof_name, proof):
+    check(review['reviewer'].casefold() == 'grok' and proof['author'].casefold() != 'grok', 'independent Grok reviewer required')
+    pr, head = review.get('pr'), review.get('reviewed_head')
+    run_id, ci_id, art_id = (review.get(k) for k in ('review_run_id','ci_run_id','artifact_id'))
+    check(all(type(x) is int and x>0 for x in (pr,run_id,ci_id,art_id)) and isinstance(head,str) and re.fullmatch(r'[0-9a-f]{40}',head), 'invalid solo evidence references')
+    # Runtime owner pins, never read from candidate records. Only independently
+    # audited immutable workflow revision and CI workflow blob may be trusted.
+    trusted=os.environ.get('PNL_SOLO_QA_TRUSTED_SHA','')
+    ci_blob=os.environ.get('PNL_SOLO_CI_WORKFLOW_BLOB','')
+    consent=os.environ.get('PNL_SOLO_OWNER_ATTESTATION_SHA256','')
+    check(re.fullmatch(r'[0-9a-f]{40}',trusted) and re.fullmatch(r'[0-9a-f]{40}',ci_blob) and re.fullmatch(r'[0-9a-f]{64}',consent),'trusted solo review/CI/owner pins unavailable')
+    info=github_get(f'pulls/{pr}')
+    check(info.get('merged') is True and info['base']['ref']=='main' and info['base']['repo']['full_name']==REPO and info['head']['repo']['full_name']==REPO and info['head']['sha']==head,'review not for merged canonical result')
+    merge_sha=info.get('merge_commit_sha')
+    main=github_get('branches/main')
+    main_sha=main.get('commit',{}).get('sha')
+    check(main.get('protected') is True and all(isinstance(s,str) and re.fullmatch(r'[0-9a-f]{40}',s) for s in (merge_sha,main_sha)), 'canonical protection or SHA unavailable')
+    for before,after in ((merge_sha,main_sha),(review['source_commit'],head),(trusted,main_sha)):
+        check(github_get('compare/'+before+'...'+after).get('status') in {'ahead','identical'},'merged/review/workflow ancestry mismatch')
+    rules=github_get('rules/branches/main')
+    check(isinstance(rules,list) and any(x.get('type')=='pull_request' for x in rules) and any(x.get('type')=='non_fast_forward' for x in rules) and any(x.get('type')=='deletion' for x in rules),'required branch protections unavailable')
+    run=github_get(f'actions/runs/{run_id}')
+    check(run.get('id')==run_id and run.get('workflow_id')==461170778 and run.get('path')=='.github/workflows/pnl-grok-auditor.yml' and run.get('event')=='workflow_dispatch' and run.get('head_branch')=='main' and run.get('head_sha')==trusted and run.get('run_attempt')==1 and run.get('status')=='completed' and run.get('conclusion')=='success' and run.get('head_repository',{}).get('full_name')==REPO,'untrusted Grok workflow run')
+    ci=github_get(f'actions/runs/{ci_id}')
+    ci_path='.github/workflows/pnl-b3-verification.yml'
+    check(ci.get('id')==ci_id and ci.get('workflow_id')==461180132 and ci.get('path')==ci_path and ci.get('head_sha')==head and ci.get('event')=='pull_request' and ci.get('status')=='completed' and ci.get('conclusion')=='success' and ci.get('head_repository',{}).get('full_name')==REPO,'CI not successful on exact reviewed HEAD')
+    check(github_get('contents/'+ci_path+'?ref='+head).get('sha')==ci_blob,'CI workflow not pinned')
+    art=github_get(f'actions/artifacts/{art_id}')
+    ar=art.get('workflow_run',{})
+    check(art.get('id')==art_id and art.get('name')==f'pnl-grok-report-{run_id}-1' and art.get('expired') is False and ar.get('id')==run_id and ar.get('head_sha')==trusted,'artifact not for trusted review run')
+    p=file_path(review['artifact_zip'])
+    check(0<p.stat().st_size<=262144,'oversized review archive')
+    raw=p.read_bytes()
+    check(art.get('digest')=='sha256:'+hashlib.sha256(raw).hexdigest(),'artifact digest not authenticated by GitHub')
+    try:
+        with zipfile.ZipFile(io.BytesIO(raw)) as z:
+            entries=z.infolist()
+            check(len(entries)==1 and entries[0].filename=='grok-report.json' and 0<entries[0].file_size<=32768 and not entries[0].is_dir(),'invalid review archive')
+            with z.open(entries[0]) as f: content=f.read(32769)
+            check(len(content)<=32768,'oversized review JSON')
+            report=json.loads(content)
+    except (zipfile.BadZipFile,RuntimeError,ValueError,OSError) as exc:
+        raise Invalid('invalid review archive') from exc
+    bound={k:review[k] for k in ('TASK_ID','STEP_ID','revision','source_commit','decision','proof_sha256')}
+    check(isinstance(report,dict) and report.get('mode')=='audit' and report.get('advisory_only') is True and report.get('model')=='grok-4.7' and report.get('STATUS')=='NO_ISSUE_FOUND' and report.get('omitted')==[] and report.get('FINDINGS')==[] and report.get('TASK_ID')==bound['TASK_ID'] and report.get('SHA')==head and report.get('PR')==pr and report.get('proof_binding')==bound,'independent Grok report missing exact accepted proof binding')
+    owner={**bound,'PR':pr,'SHA':head,'review_run_id':run_id,'ci_run_id':ci_id,'artifact_id':art_id}
+    check(hashlib.sha256(canonical(owner)).hexdigest()==consent,'owner exact-result attestation unavailable')
+    for name in [proof_name,*proof['artifacts']]:
+        local=file_path(name).read_bytes()
+        blob=hashlib.sha1(b'blob '+str(len(local)).encode()+b'\0'+local).hexdigest()
+        for ref in dict.fromkeys((head,merge_sha,main_sha)):
+            result=github_get('contents/'+urllib.parse.quote(name,safe='/')+'?ref='+ref)
+            check(result.get('type')=='file' and result.get('sha')==blob,'reviewed or canonical artifact differs from local evidence')
+    check(github_get('branches/main').get('commit',{}).get('sha')==main_sha,'main changed during verification')
+
 def validate_proof(k, t, revision, status, actual, name):
     proof = read_json(name)
     check(isinstance(proof, dict), 'proof must be an object')
@@ -171,7 +227,10 @@ def validate_review(k, t, revision, status, proof_name, review_name):
     check(reviewer and reviewer.casefold() not in {t['owner'].casefold(),'work','codex','chatgpt','chatgpt / codex'},
           'self-review forbidden')
     check(isinstance(review.get('findings'),str) and bool(review['findings'].strip()), 'review findings required')
-    verify_github_review(review, proof_name, read_json(proof_name)['artifacts'])
+    if review.get('mode') == 'solo-grok-v1':
+        verify_solo_review(review, proof_name, read_json(proof_name))
+    else:
+        verify_github_review(review, proof_name, read_json(proof_name)['artifacts'])
     return {review_name:digest(review_name)}
 
 def validate_record(k,t):

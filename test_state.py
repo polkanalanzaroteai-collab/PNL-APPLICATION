@@ -106,6 +106,22 @@ except (state.Invalid,KeyError,ValueError,TypeError,OSError) as exc: sys.exit('B
   review(1,'PASS');manipulate(path,field,value)
   run('write',k,'Work',1,'PASS','ok','proof.json','stop','review.json',fail=True)
   assert_watch(k)
+ review(1,'PASS',reviewer='grok')
+ solo=json.loads(Path('review.json').read_text())
+ solo.update(mode='solo-grok-v1',review_run_id=21,ci_run_id=22,artifact_id=23,artifact_zip='unused.zip')
+ write_json('review.json',solo)
+ pins=('PNL_SOLO_QA_TRUSTED_SHA','PNL_SOLO_CI_WORKFLOW_BLOB','PNL_SOLO_OWNER_ATTESTATION_SHA256')
+ saved={k:os.environ.pop(k,None) for k in pins}
+ try:
+  run('write',k,'Work',1,'PASS','ok','proof.json','stop','review.json',fail=True)
+  assert_watch(k)
+  os.environ[pins[0]]='a'*40;os.environ[pins[1]]='b'*40
+  run('write',k,'Work',1,'PASS','ok','proof.json','stop','review.json',fail=True)
+  assert_watch(k)
+ finally:
+  for key,val in saved.items():
+   os.environ.pop(key,None)
+   if val is not None: os.environ[key]=val
  review(1,'PASS')
  run('write',k,'Work',1,'PASS','ok','proof.json','stop','review.json')
  assert k not in run('watch')
