@@ -1,0 +1,399 @@
+name: PNL Dot public evidence v2
+on:
+  issue_comment:
+    types: [created]
+permissions: {}
+jobs:
+  evidence:
+    if: >-
+      github.repository == 'polkanalanzaroteai-collab/PNL-APPLICATION' &&
+      github.event.issue.pull_request &&
+      github.event.sender.id == 338784376 &&
+      github.event.comment.user.id == 338784376 &&
+      startsWith(github.event.comment.body, 'PNL-DOT/2 ')
+    concurrency:
+      group: pnl-dot-all-providers
+      cancel-in-progress: false
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      receipt: ${{ steps.finish.outputs.receipt }}
+      artifact: ${{ steps.terminal.outputs.artifact-id }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GEMINI_GRANT: ${{ vars.PNL_GEMINI_GRANT }}
+          GROK_GRANT: ${{ vars.PNL_GROK_GRANT }}
+        shell: bash
+        run: |
+          cat > send.py <<'PYTHON'
+          import datetime as dt
+          import hashlib
+          import http.client
+          import json
+          import os
+          from pathlib import Path
+          import re
+          import time
+
+          env = os.environ
+          owner = "polkanalanzaroteai-collab"
+          repo = owner + "/PNL-APPLICATION"
+          report = dict(version=2, run_id=env["GITHUB_RUN_ID"], attempt=env["GITHUB_RUN_ATTEMPT"],
+                        admission=None, request_started=None, response_id=None, status="REJECTED", callback="UNCONFIRMED")
+
+
+          def require(ok):
+              if not ok:
+                  raise ValueError()
+
+
+          def canonical(obj):
+              return json.dumps(obj, sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+
+          def github(path):
+              conn = http.client.HTTPSConnection("api.github.com", timeout=8)
+              conn.request("GET", "/repos/" + repo + path, headers={
+                  "Authorization": "Bearer " + env["GH_TOKEN"], "User-Agent": "pnl-dot",
+                  "Cache-Control": "no-cache"})
+              res = conn.getresponse()
+              require(res.status == 200 and not res.getheader("Link"))
+              raw = res.read(4000001)
+              require(len(raw) <= 4000000)
+              return json.loads(raw)
+
+
+          def request(provider, key, prompt, item):
+              if provider == "gemini":
+                  host = "generativelanguage.googleapis.com"
+                  path = "/v1beta/models/gemini-3.5-flash-lite:generateContent"
+                  headers = {"x-goog-api-key": key}
+                  body = {"systemInstruction": {"parts": [{"text": prompt}]},
+                          "contents": [{"role": "user", "parts": [{"text": item}]}],
+                          "generationConfig": {"responseMimeType": "application/json",
+                                               "maxOutputTokens": grant["max_output"]}}
+              else:
+                  host = "api.x.ai"
+                  path = "/v1/responses"
+                  headers = {"Authorization": "Bearer " + key}
+                  body = {"model": "grok-4.7", "store": False, "tools": [],
+                          "input": [{"role": "system", "content": prompt},
+                                    {"role": "user", "content": item}], "max_output_tokens": grant["max_output"]}
+              conn = http.client.HTTPSConnection(host, timeout=20)
+              headers["Content-Type"] = "application/json"
+              require(github("/git/ref/heads/main")["object"]["sha"] == job["base"])
+              require(time.time() < job["expires"])
+              report.update(request_started=int(time.time()), status="UNKNOWN")
+              conn.request("POST", path, canonical(body), headers)
+              response = conn.getresponse()
+              require(response.status == 200)
+              raw = response.read(65537)
+              require(len(raw) <= 65536)
+              data = json.loads(raw)
+              rid = data["responseId" if provider == "gemini" else "id"]
+              require(re.fullmatch("[A-Za-z0-9._=-]{1,160}", rid) and key not in rid)
+              report.update(response_id=rid, status="INVALID_RESULT")
+              if provider == "gemini":
+                  candidate, = data["candidates"]
+                  require(candidate["finishReason"] == "STOP")
+                  part, = candidate["content"]["parts"]
+                  answer = part["text"]
+              else:
+                  require(data["status"] == "completed")
+                  answer, = [c["text"] for m in data["output"] if m["type"] == "message"
+                             for c in m["content"] if c["type"] == "output_text"]
+              result = json.loads(answer)
+              require(type(result) is dict and set(result) == {"answer", "evidence"})
+              for value in [result["answer"]]:
+                  require(type(value) is str and 0 < len(value.strip()) <= len(value) <= 320
+                          and value.isprintable() and key not in value)
+              require(result["evidence"] == urls)
+              return result
+
+
+
+          def send():
+              global job, grant, urls
+              job = report["job"]
+              grant = json.loads(Path("approved.json").read_bytes())
+              key = env["MODEL_KEY"]
+              require(key and report["status"] == "RESERVED" and env["CLAIM_ID"].isdigit())
+              report["claim_id"] = env["CLAIM_ID"]
+              prompt = {
+                  "links": "Identify each supplied URL host without claiming reachability.",
+                  "map": "Describe the named point. Keep stops 603 and 605 distinct. No GPS or location guesses.",
+                  "translation": "Translate only the supplied place label into Polish."
+              }[job["kind"]]
+              name, urls = {
+                  "P1": ("Campesino", ["https://cactlanzarote.com/es/visita/casa-museo-del-campesino"]),
+                  "P2": ("Montaña Colorada / Intercity 603 Parking de Los Dolores / 605 Montaña Colorada",
+                         ["https://arrecifebus.com/paradas/603-parking-de-los-dolores/",
+                          "https://arrecifebus.com/paradas/605-montana-colorada/"]),
+                  "P3": ("Los Pocillos", ["https://www.puertodelcarmen.com/destinations/playa-de-los-pocillos/"])
+              }[job["point"]]
+
+              prompt += ' Return JSON only with answer (1-320 printable characters) and evidence (exact URL array in order).'
+              result = request(job["provider"], key, prompt, canonical(dict(label=name, urls=urls)))
+              report.update(status="REVIEW", result=result,
+                            result_sha256=hashlib.sha256(canonical(result).encode()).hexdigest())
+
+
+          report = json.loads(Path("claim.json").read_bytes())
+          report["status"] = "RESERVED"
+          try:
+              send()
+          except Exception:
+              if report["status"] == "RESERVED":
+                  report["status"] = "NOT_SENT"
+          Path("terminal.json").write_text(canonical(report))
+          PYTHON
+          python3 -I - <<'PYTHON'
+          import datetime as dt
+          import hashlib
+          import http.client
+          import json
+          import os
+          from pathlib import Path
+          import re
+          import time
+
+          env = os.environ
+          owner = "polkanalanzaroteai-collab"
+          repo = owner + "/PNL-APPLICATION"
+          report = dict(version=2, run_id=env["GITHUB_RUN_ID"], attempt=env["GITHUB_RUN_ATTEMPT"],
+                        admission=None, request_started=None, response_id=None, status="REJECTED", callback="UNCONFIRMED")
+
+
+          def require(ok):
+              if not ok:
+                  raise ValueError()
+
+
+          def canonical(obj):
+              return json.dumps(obj, sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+
+          def github(path):
+              conn = http.client.HTTPSConnection("api.github.com", timeout=8)
+              conn.request("GET", "/repos/" + repo + path, headers={
+                  "Authorization": "Bearer " + env["GH_TOKEN"], "User-Agent": "pnl-dot",
+                  "Cache-Control": "no-cache"})
+              res = conn.getresponse()
+              require(res.status == 200 and not res.getheader("Link"))
+              raw = res.read(4000001)
+              require(len(raw) <= 4000000)
+              return json.loads(raw)
+
+
+          def inventory(path, field):
+              page = github(path + "?per_page=100")
+              require(len(page[field]) == page["total_count"])
+              return page[field]
+
+
+          def check_history(job, grant):
+              # Pilot only. Demand complete workflow history, including skipped runs.
+              runs = inventory("/actions/workflows/pnl-dot.yml/runs", "workflow_runs")
+              numbers = {r["run_number"] for r in runs}
+              require(numbers == set(range(1, max(numbers) + 1)) and len(numbers) == len(runs))
+              require(any(str(r["id"]) == report["run_id"] for r in runs))
+              spent = 0
+              for run in runs:
+                  if str(run["id"]) == report["run_id"]:
+                      continue
+                  if run["status"] != "completed":
+                      # A later queued job cannot enter the same concurrency group.
+                      require(run["run_number"] > int(env["GITHUB_RUN_NUMBER"])
+                              and run["status"] in ("queued", "pending", "waiting", "requested"))
+                      continue
+                  root = "/actions/runs/" + str(run["id"])
+                  jobs = inventory(root + "/attempts/1/jobs", "jobs")
+                  prior, = [j for j in jobs if j["name"] == "evidence"]
+                  if prior["conclusion"] == "skipped":
+                      continue
+                  upload, = [s for s in prior["steps"] if s["name"] == "Reserve before send"]
+                  if upload["conclusion"] == "skipped":
+                      continue
+                  require(upload["conclusion"] == "success")
+                  entries = inventory(root + "/artifacts", "artifacts")
+                  claim, = [a for a in entries if a["name"].startswith("claim-")]
+                  require(not claim["expired"])
+                  _, gid, nonce, digest = claim["name"].split("-")
+                  require(nonce != job["nonce"] and digest != report["digest"])
+                  spent += int(gid == grant["id"])
+              require(spent < grant["calls"])
+
+
+          def authorize(job):
+              provider = job["provider"]
+              grant = json.loads(env[provider.upper() + "_GRANT"])
+              require(set(grant) == set("id provider owner enabled from until calls funding budget_micro_usd "
+                                        "max_call_micro_usd max_output pr".split()))
+              require(grant["enabled"] is True and grant["owner"] == 338784376
+                      and grant["provider"] == provider and grant["pr"] == job["pr"]
+                      and grant["id"] == job["grant"] and re.fullmatch("[0-9a-f]{32}", grant["id"]))
+              for field in ("from", "until", "calls", "budget_micro_usd", "max_call_micro_usd", "max_output", "pr"):
+                  require(type(grant[field]) is int)
+              require(grant["from"] <= job["issued"] < job["expires"] <= grant["until"] <= grant["from"] + 3600
+                      and 1 <= grant["calls"] <= 3 and 1 <= grant["max_output"] <= 512)
+              cost = grant["max_call_micro_usd"]
+              budget = grant["budget_micro_usd"]
+              require((grant["funding"] == "VERIFIED-FREE" and cost == budget == 0) or
+                      (grant["funding"] == "VERIFIED-FUNDED" and 0 < cost * grant["calls"] <= budget))
+              return grant
+
+
+          def output(key, value):
+              with open(env["GITHUB_OUTPUT"], "a") as stream:
+                  print(key + "=" + value, file=stream)
+
+
+          def execute():
+              event = json.loads(Path(env["GITHUB_EVENT_PATH"]).read_bytes())
+              issue, comment = event["issue"], event["comment"]
+              require(env["GITHUB_EVENT_NAME"] == "issue_comment" and event["action"] == "created"
+                      and env["GITHUB_REPOSITORY"] == event["repository"]["full_name"] == repo
+                      and env["GITHUB_REF"] == "refs/heads/main"
+                      and event["repository"]["default_branch"] == "main"
+                      and issue["state"] == "open" and issue["pull_request"]
+                      and comment["created_at"] == comment["updated_at"])
+              for actor in (event["sender"], comment["user"]):
+                  require(actor["id"] == 338784376 and actor["login"] == owner and actor["type"] == "User")
+              body = comment["body"]
+              require(len(body) <= 1024 and body.startswith("PNL-DOT/2 "))
+              job = json.loads(body[10:])
+              require(body == "PNL-DOT/2 " + canonical(job))
+              digest = job.pop("digest")
+              require(set(job) == set("task step base pr nonce grant issued expires provider kind point".split())
+                      and digest == hashlib.sha256(canonical(job).encode()).hexdigest())
+              for name in ("pr", "issued", "expires"):
+                  require(type(job[name]) is int)
+              require(job["pr"] == issue["number"] and issue["title"].startswith("[PNL-DOT/2] ")
+                      and job["base"] == env["GITHUB_SHA"] and re.fullmatch("[0-9a-f]{40}", job["base"]))
+              for name in ("task", "step"):
+                  require(re.fullmatch("[A-Z][A-Z0-9-]{1,47}", job[name]))
+              created = int(dt.datetime.fromisoformat(comment["created_at"].replace("Z", "+00:00")).timestamp())
+              require(job["issued"] <= created <= time.time() < job["expires"] <= job["issued"] + 300)
+              provider = job["provider"]
+              require(provider in ("gemini", "grok"))
+              prompt = {
+                  "links": "Identify each supplied URL host without claiming reachability.",
+                  "map": "Describe the named point. Keep stops 603 and 605 distinct. No GPS or location guesses.",
+                  "translation": "Translate only the supplied place label into Polish."
+              }[job["kind"]]
+              name, urls = {
+                  "P1": ("Campesino", ["https://cactlanzarote.com/es/visita/casa-museo-del-campesino"]),
+                  "P2": ("Montaña Colorada / Intercity 603 Parking de Los Dolores / 605 Montaña Colorada",
+                         ["https://arrecifebus.com/paradas/603-parking-de-los-dolores/",
+                          "https://arrecifebus.com/paradas/605-montana-colorada/"]),
+                  "P3": ("Los Pocillos", ["https://www.puertodelcarmen.com/destinations/playa-de-los-pocillos/"])
+              }[job["point"]]
+              require(re.fullmatch("[0-9a-f]{32}", job["nonce"]) and report["attempt"] == "1"
+                      and re.fullmatch("[0-9a-f]{32}", job["grant"]))
+              report.update(digest=digest, job=job, comment=comment["id"], status="BLOCKED",
+                            source=urls, date=comment["created_at"][:10])
+              grant = authorize(job)
+              check_history(job, grant)
+              require(time.time() < job["expires"])
+              report.update(admission=int(time.time()), status="RESERVED")
+              Path("claim.json").write_text(canonical(report))
+              Path("approved.json").write_text(canonical(grant))
+              output("claim", "claim-" + grant["id"] + "-" + job["nonce"] + "-" + digest)
+              output("provider", provider)
+
+
+          try:
+              execute()
+          except Exception:
+              report["status"] = "BLOCKED" if report["status"] != "REJECTED" else "REJECTED"
+          Path("terminal.json").write_text(canonical(report))
+          PYTHON
+      - name: Reserve before send
+        id: reserve
+        if: steps.gate.outputs.claim != ''
+        uses: actions/upload-artifact@65462800fd760344b1a7b4382951275a0abb4808
+        with:
+          name: ${{ steps.gate.outputs.claim }}
+          path: claim.json
+          overwrite: false
+          if-no-files-found: error
+      - name: Send gemini
+        if: steps.reserve.outcome == 'success' && steps.gate.outputs.provider == 'gemini'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLAIM_ID: ${{ steps.reserve.outputs.artifact-id }}
+          MODEL_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python3 -I send.py
+      - name: Send grok
+        if: steps.reserve.outcome == 'success' && steps.gate.outputs.provider == 'grok'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLAIM_ID: ${{ steps.reserve.outputs.artifact-id }}
+          MODEL_KEY: ${{ secrets.XAI_API_KEY }}
+        run: python3 -I send.py
+      - id: finish
+        if: always()
+        shell: python
+        run: |
+          import hashlib, json, os, time
+          from pathlib import Path
+          path = Path("terminal.json")
+          report = json.loads(path.read_bytes())
+          if report["status"] == "RESERVED":
+              report["status"] = "UNKNOWN"
+          report["finished"] = int(time.time())
+          raw = json.dumps(report, sort_keys=True, separators=(",", ":")).encode()
+          path.write_bytes(raw)
+          fields = [report["run_id"], report["attempt"], report["status"],
+                    hashlib.sha256(raw).hexdigest(), report.get("result_sha256", "-")]
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print("receipt=" + " ".join(fields), file=out)
+          if report["status"] != "REVIEW":
+              raise SystemExit(1)
+      - name: Preserve terminal receipt
+        id: terminal
+        if: always()
+        uses: actions/upload-artifact@65462800fd760344b1a7b4382951275a0abb4808
+        with:
+          name: dot-terminal-${{ github.run_id }}-${{ github.run_attempt }}
+          path: terminal.json
+          if-no-files-found: error
+          overwrite: false
+  receipt:
+    needs: evidence
+    if: >-
+      always() && github.run_attempt == '1' &&
+      needs.evidence.outputs.artifact != '' && needs.evidence.outputs.receipt != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Post terminal reference only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.issue.number }}
+          RECEIPT: ${{ needs.evidence.outputs.receipt }}
+          ARTIFACT: ${{ needs.evidence.outputs.artifact }}
+        shell: python
+        run: |
+          import http.client, json, os, re
+          env = os.environ
+          receipt = env["RECEIPT"]
+          if not (re.fullmatch("[0-9]+ 1 [A-Z_]+ [0-9a-f]{64} (?:-|[0-9a-f]{64})", receipt)
+                  and env["PR"].isdigit() and env["ARTIFACT"].isdigit()):
+              raise SystemExit(1)
+          conn = http.client.HTTPSConnection("api.github.com", timeout=10)
+          path = "/repos/polkanalanzaroteai-collab/PNL-APPLICATION/issues/" + env["PR"] + "/comments"
+          body = "PNL-TERMINAL/2 " + receipt + " " + env["ARTIFACT"]
+          conn.request("POST", path, json.dumps({"body": body}), {
+              "Authorization": "Bearer " + env["GH_TOKEN"], "User-Agent": "pnl-dot",
+              "Content-Type": "application/json"})
+          res = conn.getresponse()
+          if res.status != 201 or json.loads(res.read(65536))["body"] != body:
+              raise SystemExit(1)
